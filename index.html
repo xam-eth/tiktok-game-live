@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MONSTER RAID LIVE — MVP v0.2</title>
+<title>MONSTER RAID LIVE — MVP v0.3</title>
 <style>
   :root{--gold:#ffc107;--red:#e63946;--blue:#4361ee;--panel:rgba(10,10,28,.72);--ink:#fff}
   *{box-sizing:border-box} body{margin:0;background:#0b0b1e;color:var(--ink);font-family:system-ui,Segoe UI,Roboto,sans-serif}
@@ -23,14 +23,14 @@
   .stat small{display:block;font-size:.68em;letter-spacing:.12em;opacity:.85}
   #phaseBanner{top:18.5%;left:0;right:0;text-align:center;font-size:clamp(22px,7.5cqw,44px);font-weight:900;letter-spacing:.05em;opacity:0;transition:opacity .3s;color:#fff}
   #phaseBanner small{display:block;font-size:.42em;color:var(--gold);letter-spacing:.14em}
-  #leaderboard{top:30%;right:3%;width:36%;background:linear-gradient(180deg,rgba(38,32,84,.78),rgba(10,10,28,.72));border:1px solid rgba(255,193,7,.45);border-radius:12px;padding:6px 9px;font-size:clamp(9px,2.6cqw,14px)}
+  #leaderboard{top:21%;right:3%;width:36%;background:linear-gradient(180deg,rgba(38,32,84,.78),rgba(10,10,28,.72));border:1px solid rgba(255,193,7,.45);border-radius:12px;padding:6px 9px;font-size:clamp(9px,2.6cqw,14px)}
   #leaderboard b{color:var(--gold);letter-spacing:.1em;font-size:.85em}
   #leaderboard ol{margin:4px 0 0;padding-left:1.2em} #leaderboard li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #crystalWrap{left:4%;right:4%;bottom:24%;background:linear-gradient(180deg,rgba(16,52,84,.82),rgba(10,10,28,.78));border:1px solid rgba(120,220,255,.6);border-radius:12px;padding:5px 9px;font-size:clamp(10px,2.9cqw,16px);font-weight:800}
+  #crystalWrap{left:4%;right:52%;top:20.5%;background:linear-gradient(180deg,rgba(16,52,84,.82),rgba(10,10,28,.78));border:1px solid rgba(120,220,255,.6);border-radius:12px;padding:5px 9px;font-size:clamp(10px,2.9cqw,16px);font-weight:800}
   #crystalBar{height:10px;background:rgba(255,255,255,.18);border-radius:99px;overflow:hidden;margin-top:3px}
   #crystalFill{height:100%;width:0%;background:linear-gradient(90deg,#48cae4,#caf0f8);transition:width .25s}
   #crystalWrap.ready{border-color:var(--gold);box-shadow:0 0 18px rgba(255,193,7,.75)}
-  #log{left:4%;right:4%;bottom:17.5%;height:6.2%;overflow:hidden;font-size:clamp(10px,2.8cqw,15px);font-weight:600}
+  #log{left:4%;right:34%;bottom:8.6%;height:6.2%;overflow:hidden;font-size:clamp(10px,2.8cqw,15px);font-weight:600}
   #log div{background:rgba(0,0,0,.45);border-radius:8px;padding:2px 8px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #cmdHint{left:0;right:0;bottom:2.4%;text-align:center;font-weight:900;font-size:clamp(12px,3.8cqw,21px);letter-spacing:.04em}
   #cmdHint span{background:linear-gradient(180deg,rgba(38,32,84,.88),rgba(10,10,28,.85));border:1px solid rgba(255,193,7,.55);border-radius:999px;padding:5px 14px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
@@ -130,12 +130,16 @@
 /* ================= KONFIG (cermin config/balance.json) ================= */
 const CFG = {
   phases: [["SUMMONING",20],["BATTLE",120],["RAGE MODE",45],["FINAL ASSAULT",30],["RESULT",25]],
-  bossHpLv1: 100000, bossGrowth: 1.15,
   cmd: { FIRE:{dmg:30}, ICE:{dmg:20,slow:6}, HEAL:{heal:3}, SHIELD:{sec:10,red:0.7},
          ULTIMATE:{dmg:2000,energy:1000} },
   crystalMax: 1000, cmdCooldown: 3, voteWindow: 15,
   giftDmg: {1:150, 2:700, 3:2000}, giftCapPct: 0.025,
   bossAtkEvery: 6, bossAtkEveryRage: 3.5,
+  // v0.3 balancing adaptif (hasil stress test tests/stress-balance.js):
+  // HP boss ditetapkan di akhir Summoning dari aktivitas terukur, supaya
+  // komunitas kecil bisa menang dan komunitas besar tetap tertantang.
+  adapt: { minHp:700, maxHp:160000, lateFactor:1.25, hpFactor:0.76,
+           levelGrowth:0.06, ultCapPct:0.05, voteCapPct:0.02 },
 };
 const NAMES = ["bima_guardian","sari.plays","dimas_live","putri.astralia","rizkyy","nabila.h","fajar_raid","dewi.k","agus.t","rina.moon","yoga.pratama","intan.s","bagus_99","lia.cantik","eko.w","tania.r","hendra.g","maya.lestari","dodi.f","sinta.ayu"];
 const $ = id => document.getElementById(id);
@@ -146,19 +150,26 @@ const pick = a=>a[Math.floor(Math.random()*a.length)];
 /* ================= STATE ================= */
 let S;
 function newRaid(level){
-  const maxHp = Math.round(CFG.bossHpLv1 * Math.pow(CFG.bossGrowth, level-1));
+  // HP provisional selama Summoning; HP final ditetapkan adaptBossHp()
+  // di akhir Summoning dari aktivitas terukur (v0.3).
+  const est = lastRaidDamage>0 ? lastRaidDamage*CFG.adapt.hpFactor : 20000;
+  const maxHp = Math.round(Math.min(CFG.adapt.maxHp,Math.max(CFG.adapt.minHp,est)));
   return { level, phaseIdx:0, phaseTime:CFG.phases[0][1], time:0,
-    bossHp:maxHp, bossMaxHp:maxHp, villageHp:100, crystal:0, guardians:0,
-    shieldUntil:0, slowUntil:0, bossAtkTimer:5, hitFlash:0, bossLunge:0, shake:0,
+    bossHp:maxHp, bossMaxHp:maxHp, villageHp:100, crystal:0, crystalMax:CFG.crystalMax, guardians:0,
+    shieldUntil:0, shieldFatigueUntil:0, slowUntil:0, slowImmuneUntil:0, healReadyAt:0, atkScale:1, adapted:false, bossAtkTimer:5, hitFlash:0, bossLunge:0, shake:0,
     thresholds:{w70:false,w40:false,w20:false}, minions:0, result:null,
     users:new Map(), cmdLast:new Map(), votes:{FIRE:new Set(),ICE:new Set(),HEAL:new Set(),SHIELD:new Set()},
     voteTimer:CFG.voteWindow, giftCombo:{user:"",count:0,until:0},
     stats:{likes:0,comments:0,gifts:0,follows:0,shares:0,processed:0,dropped:0,damage:0} };
 }
+let lastRaidDamage=0; // damage raid sebelumnya, prior untuk HP adaptif
 S = newRaid(1);
 let paused=false, emergency=false, speed=4, dmgScale=10, simOn=true, soundOn=false;
 let raidNo=1, sessionRaids=0, sessionWins=0;
-const giftQueue=[], normalQueue=[]; let pendingLikes=0, pendingLikeUsers=new Set();
+const giftQueue=[], normalQueue=[]; let giftHead=0, normalHead=0;
+const QUEUE_CAP={gift:3000, normal:6000}; // banjir event tidak menumbuhkan memori tanpa batas
+const queueLen=()=> (giftQueue.length-giftHead)+(normalQueue.length-normalHead);
+let pendingLikes=0, pendingLikeUsers=new Set();
 let projectiles=[], particles=[], floats=[], logLines=[];
 
 /* ================= AUDIO (sintesis, opsional) ================= */
@@ -175,24 +186,40 @@ function beep(f,d=0.12,type="sine",g=0.05){ if(!soundOn) return;
 function enqueueEvent(ev){
   if(emergency){ S.stats.dropped++; return; }
   if(ev.type==="LIKE"){ pendingLikes+=ev.count||1; if(ev.user)pendingLikeUsers.add(ev.user); return; }
-  if(ev.type==="GIFT") giftQueue.push(ev); else normalQueue.push(ev);
+  if(ev.type==="GIFT"){ if(giftQueue.length-giftHead>=QUEUE_CAP.gift){S.stats.dropped++;return;} giftQueue.push(ev); }
+  else { if(normalQueue.length-normalHead>=QUEUE_CAP.normal){S.stats.dropped++;return;} normalQueue.push(ev); }
+}
+function dequeue(queue,headName){ // head-pointer: hindari Array.shift() O(n) saat antrean besar
+  const head=headName==="gift"?giftHead:normalHead;
+  const ev=queue[head]; queue[head]=undefined;
+  const next=head+1;
+  if(next>1024 && next*2>=queue.length){ queue.splice(0,next); if(headName==="gift")giftHead=0; else normalHead=0; }
+  else if(headName==="gift") giftHead=next; else normalHead=next;
+  return ev;
 }
 function userRec(name){ if(!S.users.has(name))S.users.set(name,{total:0,gift:0,free:0}); return S.users.get(name); }
 function addScore(name,pts,kind){ const u=userRec(name); u.total+=pts; if(kind==="gift")u.gift+=pts; else u.free+=pts; }
-function log(msg){ logLines.unshift(msg); logLines=logLines.slice(0,3);
+let logDirty=false;
+function log(msg){ logLines.unshift(msg); logLines=logLines.slice(0,3); logDirty=true; }
+function flushLog(){ if(!logDirty)return; logDirty=false;
   $("log").innerHTML=logLines.map(l=>"<div>"+l+"</div>").join(""); }
 function banner(main,sub){ const b=$("phaseBanner"); b.innerHTML=main+(sub?"<small>"+sub+"</small>":"");
   b.style.opacity=1; clearTimeout(b._t); b._t=setTimeout(()=>b.style.opacity=0,2600); }
 
 function processQueues(){
   if(pendingLikes>0){ const n=pendingLikes; pendingLikes=0;
-    S.crystal=Math.min(CFG.crystalMax,S.crystal+n); S.stats.likes+=n; S.stats.processed++;
-    if(S.crystal>=CFG.crystalMax) log("💎 GUARDIANS UNITED — ULTIMATE READY! Ketik ULTIMATE");
+    S.crystal=Math.min(S.crystalMax,S.crystal+n); S.stats.likes+=n; S.stats.processed++;
+    if(S.crystal>=S.crystalMax) log("💎 GUARDIANS UNITED — ULTIMATE READY! Ketik ULTIMATE");
     pendingLikeUsers.clear(); }
-  let budget=40;
-  while(budget-->0 && (giftQueue.length||normalQueue.length)){
-    const ev = giftQueue.length?giftQueue.shift():normalQueue.shift();
-    S.stats.processed++; applyEvent(ev);
+  // Budget 80/frame; gift prioritas tapi maks 75% budget supaya command
+  // tidak kelaparan saat banjir gift (temuan stress test).
+  let budget=80, giftBudget=60;
+  while(budget>0 && queueLen()>0){
+    const hasGift=giftQueue.length>giftHead, hasNormal=normalQueue.length>normalHead;
+    let ev;
+    if(hasGift && (giftBudget>0 || !hasNormal)){ ev=dequeue(giftQueue,"gift"); giftBudget--; }
+    else ev=dequeue(normalQueue,"normal");
+    budget--; S.stats.processed++; applyEvent(ev);
   }
 }
 function applyEvent(ev){
@@ -200,7 +227,7 @@ function applyEvent(ev){
   if(ev.type==="FOLLOW"){ S.guardians++; S.stats.follows++; addScore(ev.user,50,"free");
     log("🛡️ @"+ev.user+" bergabung jadi Guardian!"); burst(270,760,"#7bf1a8",10); beep(660,.1); }
   else if(ev.type==="SHARE"){ S.stats.shares++; addScore(ev.user,30,"free");
-    S.crystal=Math.min(CFG.crystalMax,S.crystal+25); log("↗ @"+ev.user+" membagikan LIVE (+25 energi)"); }
+    S.crystal=Math.min(S.crystalMax,S.crystal+25); log("↗ @"+ev.user+" membagikan LIVE (+25 energi)"); }
   else if(ev.type==="COMMAND") applyCommand(ev.user,ev.cmd);
   else if(ev.type==="GIFT") applyGift(ev);
 }
@@ -210,15 +237,24 @@ function applyCommand(user,cmd){
   S.cmdLast.set(user,now); S.stats.comments++;
   if(S.votes[cmd]) S.votes[cmd].add(user); // vote = pengguna unik
   if(cmd==="FIRE"){ damage(CFG.cmd.FIRE.dmg*dmgScale,user,"free","🔥","#ff8500"); }
-  else if(cmd==="ICE"){ S.slowUntil=now+CFG.cmd.ICE.slow; damage(CFG.cmd.ICE.dmg*dmgScale,user,"free","❄️","#90e0ef"); }
-  else if(cmd==="HEAL"){ S.villageHp=Math.min(100,S.villageHp+CFG.cmd.HEAL.heal); addScore(user,120,"free");
-    log("💚 @"+user+" Healing Wave — desa +"+CFG.cmd.HEAL.heal+"%"); burst(270,800,"#7bf1a8",16); beep(520,.15); }
-  else if(cmd==="SHIELD"){ S.shieldUntil=now+CFG.cmd.SHIELD.sec; addScore(user,120,"free");
-    log("🛡️ @"+user+" Guardian Shield aktif!"); beep(440,.15,"triangle"); }
+  else if(cmd==="ICE"){ if(now>=S.slowImmuneUntil){ S.slowUntil=now+CFG.cmd.ICE.slow;
+      S.slowImmuneUntil=S.slowUntil+12; } // boss kebal slow sesaat: ICE tidak permanen di penonton besar
+    damage(CFG.cmd.ICE.dmg*dmgScale,user,"free","❄️","#90e0ef"); }
+  else if(cmd==="HEAL"){ // heal penuh maks 1x/6dtk global; selebihnya kecil (anti-jenuh)
+    const full=now>=S.healReadyAt, amt=full?CFG.cmd.HEAL.heal:0.1;
+    if(full)S.healReadyAt=now+6;
+    S.villageHp=Math.min(100,S.villageHp+amt); addScore(user,full?120:30,"free");
+    if(full){ log("💚 @"+user+" Healing Wave — desa +"+amt+"%"); burst(270,800,"#7bf1a8",16); beep(520,.15); } }
+  else if(cmd==="SHIELD"){ // shield tidak bisa permanen: refresh/lelah tidak memperpanjang
+    if(now<S.shieldFatigueUntil){ addScore(user,30,"free"); }
+    else { S.shieldUntil=now+CFG.cmd.SHIELD.sec; S.shieldFatigueUntil=S.shieldUntil+8;
+      addScore(user,120,"free"); log("🛡️ @"+user+" Guardian Shield aktif!"); beep(440,.15,"triangle"); } }
   else if(cmd==="ULTIMATE"){
-    if(S.crystal>=CFG.cmd.ULTIMATE.energy){ S.crystal=0; banner("GUARDIANS UNITED!","ELEMENTAL BURST");
-      damage(CFG.cmd.ULTIMATE.dmg*dmgScale,user,"free","💎","#caf0f8",true); beep(880,.4,"sawtooth",.06); }
-    else log("💎 @"+user+" Ultimate belum siap ("+fmt(S.crystal)+"/1.000 energi)");
+    if(S.crystal>=S.crystalMax){ S.crystal=0; banner("GUARDIANS UNITED!","ELEMENTAL BURST");
+      // Ultimate kuat tapi dibatasi % HP boss: tidak one-shot boss komunitas kecil
+      const ultDmg=Math.min(CFG.cmd.ULTIMATE.dmg*dmgScale,S.bossMaxHp*CFG.adapt.ultCapPct*dmgScale);
+      damage(ultDmg,user,"free","💎","#caf0f8",true); beep(880,.4,"sawtooth",.06); }
+    else log("💎 @"+user+" Ultimate belum siap ("+fmt(S.crystal)+"/"+fmt(S.crystalMax)+" energi)");
   }
 }
 function applyGift(ev){
@@ -240,11 +276,12 @@ function applyGift(ev){
 function damage(amount,user,kind,icon,color,big){
   if(S.bossHp<=0) return;
   const finalMult = S.phaseIdx===3?1.5:1; // Final Assault
-  const dmg=Math.round(amount*finalMult);
+  let dmg=Math.round(amount*finalMult);
+  if(kind==="gift")dmg=Math.min(dmg,Math.floor(S.bossMaxHp*CFG.giftCapPct)); // cap gift juga di Final Assault
   S.bossHp=Math.max(0,S.bossHp-dmg); S.stats.damage+=dmg; S.hitFlash=0.15;
   addScore(user,dmg,kind);
-  projectiles.push({x:rand(60,480),y:820,tx:270+rand(-70,70),ty:330+rand(-60,60),t:0,color,big:!!big});
-  floats.push({x:270+rand(-90,90),y:250,text:icon+" -"+fmt(dmg),color,t:0,big:!!big});
+  if(projectiles.length<140)projectiles.push({x:rand(60,480),y:820,tx:245+rand(-70,70),ty:560+rand(-80,80),t:0,color,big:!!big});
+  if(floats.length<28||big)floats.push({x:260+rand(-90,90),y:355,text:icon+" -"+fmt(dmg),color,t:0,big:!!big});
   checkThresholds();
   if(S.bossHp<=0) endRaid(true);
 }
@@ -256,17 +293,47 @@ function checkThresholds(){
 }
 function bossAttack(wave){
   S.bossLunge=0.45; S.shake=wave?7:4;
-  let dmg=rand(2,4)*(wave?1.8:1)*(S.phaseIdx>=2?1.35:1)+S.minions*0.35;
+  let dmg=(rand(2,4)*(wave?1.8:1)*(S.phaseIdx>=2?1.35:1)+S.minions*0.35)*S.atkScale;
   if(S.time<S.shieldUntil) dmg*=(1-CFG.cmd.SHIELD.red);
   if(S.time<S.slowUntil) dmg*=0.6;
   S.villageHp=Math.max(0,S.villageHp-dmg);
-  projectiles.push({x:270,y:400,tx:270+rand(-120,120),ty:800,t:0,color:"#9d4edd",big:wave});
-  floats.push({x:270,y:740,text:"🏘️ -"+dmg.toFixed(1)+"%",color:"#ff8fa3",t:0,big:wave});
+  if(projectiles.length<140)projectiles.push({x:140,y:550,tx:270+rand(-120,120),ty:800,t:0,color:"#9d4edd",big:wave});
+  if(floats.length<28||wave)floats.push({x:270,y:740,text:"🏘️ -"+dmg.toFixed(1)+"%",color:"#ff8fa3",t:0,big:wave});
   beep(110,.3,"sawtooth",.05);
   if(S.villageHp<=0) endRaid(false);
 }
+function adaptBossHp(){
+  if(S.adapted||S.phaseIdx!==0) return;
+  S.adapted=true;
+  const summonSec=CFG.phases[0][1], raidSec=215; // summon+battle+rage+final
+  // Skor aktivitas: damage terukur + proyeksi Ultimate dari laju like
+  // (like di bawah 1.000/raid tidak menghasilkan Ultimate, jadi tidak
+  // dihitung — penting untuk komunitas kecil).
+  const projLikes=S.stats.likes/summonSec*raidSec;
+  // Crystal adaptif: Ultimate ditargetkan maks ~1x/45dtk walau like banjir
+  S.crystalMax=Math.min(6000,Math.max(CFG.crystalMax,
+    Math.round(S.stats.likes/summonSec*45/100)*100));
+  S.crystal=Math.min(S.crystal,S.crystalMax);
+  const projUltDmg=Math.floor(projLikes/S.crystalMax)*1500*dmgScale;
+  const score=S.stats.damage + projUltDmg/raidSec*summonSec;
+  let projected=score/summonSec*raidSec*CFG.adapt.lateFactor;
+  if(lastRaidDamage>0) projected=Math.min(1.8*lastRaidDamage,Math.max(0.55*lastRaidDamage,projected));
+  // Faktor HP hasil kalibrasi simulasi: komunitas kecil diberi kelonggaran
+  // (variansi summon besar), menengah paling dekat ke proyeksi penuh, dan
+  // sangat besar sedikit turun karena bonus akhir (vote/Ultimate ter-cap)
+  // tidak lagi sebanding dengan laju summon.
+  const lg=Math.log10(Math.max(100,projected)), sigma=lg<4.6?0.7:0.32;
+  const sizeBonus=0.18*Math.exp(-Math.pow(lg-4.6,2)/(2*sigma*sigma));
+  const hp=projected*(CFG.adapt.hpFactor+sizeBonus)*(1+CFG.adapt.levelGrowth*(S.level-1));
+  S.bossMaxHp=Math.round(Math.min(CFG.adapt.maxHp,Math.max(CFG.adapt.minHp,hp)));
+  const credit=Math.min(S.stats.damage,S.bossMaxHp*0.2); // damage summon tetap dihitung, maks 20%
+  S.bossHp=Math.max(1,Math.round(S.bossMaxHp-credit));
+  S.atkScale=Math.min(1.7,Math.max(0.7,0.7+0.9*Math.sqrt(S.bossMaxHp/100000)));
+  log("🐉 Shadow Dragon menyesuaikan kekuatan dengan Guardians — HP "+fmt(S.bossMaxHp));
+}
 function endRaid(win){
   if(S.phaseIdx===4) return;
+  lastRaidDamage=S.stats.damage;
   S.phaseIdx=4; S.phaseTime=CFG.phases[4][1]; sessionRaids++; if(win)sessionWins++;
   const arr=[...S.users.entries()].map(([name,u])=>({name,...u}));
   const top=k=>arr.slice().sort((a,b)=>b[k]-a[k])[0];
@@ -297,8 +364,10 @@ function resolveVote(){
   const counts=Object.entries(S.votes).map(([k,v])=>[k,v.size]).sort((a,b)=>b[1]-a[1]);
   const [winner,n]=counts[0];
   if(n>=3){ log("🗳️ Mayoritas elemen: "+winner+" ("+n+" Guardian) — serangan komunitas!");
-    if(winner==="FIRE") damage(300*dmgScale,"komunitas","free","🗳️🔥","#ff8500",true);
-    else if(winner==="ICE"){S.slowUntil=S.time+10;damage(200*dmgScale,"komunitas","free","🗳️❄️","#90e0ef",true);}
+    const voteCap=S.bossMaxHp*CFG.adapt.voteCapPct*dmgScale;
+    if(winner==="FIRE") damage(Math.min(300*dmgScale,voteCap),"komunitas","free","🗳️🔥","#ff8500",true);
+    else if(winner==="ICE"){ if(S.time>=S.slowImmuneUntil){S.slowUntil=S.time+10;S.slowImmuneUntil=S.slowUntil+12;}
+      damage(Math.min(200*dmgScale,voteCap),"komunitas","free","🗳️❄️","#90e0ef",true);}
     else if(winner==="HEAL"){S.villageHp=Math.min(100,S.villageHp+6);burst(270,800,"#7bf1a8",24);}
     else if(winner==="SHIELD"){S.shieldUntil=S.time+15;}
   }
@@ -318,7 +387,7 @@ function simulate(dt){
   else if(r<0.88) enqueueEvent({type:"FOLLOW",user:pick(NAMES)+Math.floor(rand(10,99))});
   else if(r<0.97) enqueueEvent({type:"GIFT",user,tier:Math.random()<0.7?1:2,repeat:1});
   else enqueueEvent({type:"GIFT",user,tier:3,repeat:1});
-  if(S.crystal>=CFG.crystalMax&&Math.random()<0.5) enqueueEvent({type:"COMMAND",user:pick(NAMES),cmd:"ULTIMATE"});
+  if(S.crystal>=S.crystalMax&&Math.random()<0.5) enqueueEvent({type:"COMMAND",user:pick(NAMES),cmd:"ULTIMATE"});
 }
 
 /* ================= TIKFINITY (UNVERIFIED) =================
@@ -358,7 +427,7 @@ $("btnTik").onclick=()=>{
 
 /* ================= RENDER ================= */
 const cv=$("game"),ctx=cv.getContext("2d");
-function burst(x,y,color,n){for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-160,160),vy:rand(-220,40),t:0,life:rand(.5,1.2),color,r:rand(2,5)});}
+function burst(x,y,color,n){n=Math.min(n,Math.max(0,500-particles.length));for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-160,160),vy:rand(-220,40),t:0,life:rand(.5,1.2),color,r:rand(2,5)});}
 function drawDragonFallback(t){
   const summon=S.phaseIdx===0?1-(S.phaseTime/CFG.phases[0][1]):1;
   const rage=S.phaseIdx>=2||S.thresholds.w20;
@@ -423,48 +492,59 @@ if(typeof Image!=="undefined"){
   ART.dragon.src=(window.MRL_ART&&window.MRL_ART.dragon)||"assets/shadow-dragon.webp";
 }
 function drawDragonSprite(t){
+  // Aset 2D pose berdiri sudut 3/4: pivot di kaki, berpijak di plaza
+  // di belakang Ancient Crystal. Napas = skala dari kaki, bukan melayang.
   const summon=S.phaseIdx===0?1-(S.phaseTime/CFG.phases[0][1]):1;
   const rage=S.phaseIdx>=2||S.thresholds.w20;
-  const img=ART.dragon, baseW=462*(0.55+0.45*summon)*(rage?1.05:1);
-  const w=baseW*(1+Math.sin(t*2.6)*0.014), h=w*img.naturalHeight/img.naturalWidth;
-  const cx=270, cy=388+Math.sin(t*1.7)*9+(S.bossLunge>0?40:0);
-  // bayangan melayang di atas lembah
-  ctx.save(); ctx.globalAlpha=0.32*summon; ctx.fillStyle="#0a0618";
-  ctx.beginPath(); ctx.ellipse(cx,cy+h/2+26,w*0.34,17,0,0,7); ctx.fill(); ctx.restore();
-  if(rage){ const g=ctx.createRadialGradient(cx,cy,50,cx,cy,255);
-    g.addColorStop(0,"rgba(230,57,70,.42)"); g.addColorStop(1,"rgba(230,57,70,0)");
-    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,255,0,7); ctx.fill();
-    // bara api beterbangan saat rage (deterministik, tanpa state)
-    for(let i=0;i<26;i++){ const px=cx+Math.sin(i*12.9898)*225;
-      const py=cy+190-((t*46+i*53)%400);
+  const img=ART.dragon;
+  const lunge=S.bossLunge>0?S.bossLunge/0.45:0;
+  const baseW=440*(0.72+0.28*summon)*(rage?1.04:1)*(1+lunge*0.05);
+  const w=baseW, h=w*img.naturalHeight/img.naturalWidth;
+  const feetX=262-lunge*16, feetY=782+lunge*10;
+  const breathe=1+Math.sin(t*2.4)*0.012;
+  // bayangan kontak di tanah plaza (mengikat kaki ke arena)
+  ctx.save(); ctx.globalAlpha=0.42*summon; ctx.fillStyle="#07021a";
+  ctx.beginPath(); ctx.ellipse(feetX+8,feetY+6,w*0.40,20,0,0,7); ctx.fill();
+  ctx.globalAlpha=0.30*summon;
+  ctx.beginPath(); ctx.ellipse(feetX-w*0.16,feetY+2,w*0.16,11,0,0,7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(feetX+w*0.13,feetY+3,w*0.17,12,0,0,7); ctx.fill();
+  ctx.restore();
+  if(rage){ const cy=feetY-h*0.52;
+    const g=ctx.createRadialGradient(feetX,cy,50,feetX,cy,265);
+    g.addColorStop(0,"rgba(230,57,70,.40)"); g.addColorStop(1,"rgba(230,57,70,0)");
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(feetX,cy,265,0,7); ctx.fill();
+    for(let i=0;i<26;i++){ const px=feetX+Math.sin(i*12.9898)*225;
+      const py=feetY-((t*46+i*53)%430);
       ctx.globalAlpha=0.35+0.6*Math.abs(Math.sin(t*3+i));
       ctx.fillStyle=i%3?"#ff8500":"#ffd60a";
       ctx.beginPath(); ctx.arc(px,py,2.4,0,7); ctx.fill(); }
     ctx.globalAlpha=1; }
-  ctx.save(); ctx.translate(cx,cy); ctx.rotate(Math.sin(t*1.3)*0.016);
-  ctx.globalAlpha=0.2+0.8*summon;
-  if(rage){ ctx.shadowColor="rgba(255,46,46,.85)"; ctx.shadowBlur=34; }
-  ctx.drawImage(img,-w/2,-h/2,w,h); ctx.shadowBlur=0;
+  ctx.save(); ctx.translate(feetX,feetY);
+  ctx.rotate(Math.sin(t*1.2)*0.006-lunge*0.02);
+  ctx.scale(1,breathe);
+  ctx.globalAlpha=0.15+0.85*summon;
+  if(rage){ ctx.shadowColor="rgba(255,46,46,.85)"; ctx.shadowBlur=30; }
+  ctx.drawImage(img,-w/2,-h,w,h); ctx.shadowBlur=0;
   if(S.time<S.slowUntil&&ART.cyan){ ctx.globalAlpha=0.42*summon;
-    ctx.drawImage(ART.cyan,-w/2,-h/2,w,h); ctx.globalAlpha=0.2+0.8*summon; }
+    ctx.drawImage(ART.cyan,-w/2,-h,w,h); ctx.globalAlpha=0.15+0.85*summon; }
   if(S.hitFlash>0&&ART.white){ ctx.globalAlpha=Math.min(0.88,S.hitFlash/0.15*0.88)*summon;
-    ctx.drawImage(ART.white,-w/2,-h/2,w,h); ctx.globalAlpha=0.2+0.8*summon; }
-  // core crystal di dada berdenyut
-  const coreX=-w*0.096, coreY=-h*0.045, pulse=0.75+0.25*Math.sin(t*(rage?7:3.4));
-  const cg=ctx.createRadialGradient(coreX,coreY,2,coreX,coreY,44*pulse);
+    ctx.drawImage(ART.white,-w/2,-h,w,h); ctx.globalAlpha=0.15+0.85*summon; }
+  // core crystal di dada berdenyut (posisi di sprite pose berdiri)
+  const coreX=-w*0.165, coreY=-h*0.455, pulse=0.75+0.25*Math.sin(t*(rage?7:3.4));
+  const cg=ctx.createRadialGradient(coreX,coreY,2,coreX,coreY,42*pulse);
   cg.addColorStop(0,"rgba(202,240,248,.95)"); cg.addColorStop(0.35,"rgba(72,202,228,.5)");
   cg.addColorStop(1,"rgba(72,202,228,0)");
-  ctx.fillStyle=cg; ctx.beginPath(); ctx.arc(coreX,coreY,44*pulse,0,7); ctx.fill();
-  // napas bayangan saat menyerang
-  if(S.bossLunge>0){ const mouthX=-w*0.13, mouthY=-h*0.19;
-    const bg2=ctx.createRadialGradient(mouthX,mouthY+34,4,mouthX,mouthY+34,74);
+  ctx.fillStyle=cg; ctx.beginPath(); ctx.arc(coreX,coreY,42*pulse,0,7); ctx.fill();
+  // napas bayangan dari mulut saat menyerang desa
+  if(S.bossLunge>0){ const mouthX=-w*0.30, mouthY=-h*0.60;
+    const bg2=ctx.createRadialGradient(mouthX-16,mouthY+26,4,mouthX-16,mouthY+26,72);
     bg2.addColorStop(0,"rgba(199,125,255,.9)"); bg2.addColorStop(1,"rgba(90,24,154,0)");
     ctx.fillStyle=bg2; ctx.beginPath();
-    ctx.ellipse(mouthX,mouthY+40,40,62,0,0,7); ctx.fill(); }
+    ctx.ellipse(mouthX-16,mouthY+32,38,58,0.35,0,7); ctx.fill(); }
   ctx.restore();
 }
 function drawGuardian(x,y,i,t){
-  const bob=Math.sin(t*4+i*1.7)*2.4, col=pick2(i);
+  const bob=Math.sin(t*4+i*1.7)*0.8, col=pick2(i);
   ctx.save(); ctx.translate(x,y+bob);
   ctx.globalAlpha=0.3; ctx.fillStyle="#0a0618";
   ctx.beginPath(); ctx.ellipse(0,17-bob,12,4,0,0,7); ctx.fill(); ctx.globalAlpha=1;
@@ -503,14 +583,14 @@ function drawWorld(t){
     ctx.fillStyle="#26532f";ctx.fillRect(0,760,540,200);
   }
   // portal summoning
-  if(S.phaseIdx===0){ ctx.save(); ctx.translate(270,388);
-    for(let k=0;k<3;k++){ ctx.strokeStyle=k%2?"rgba(72,202,228,.75)":"rgba(199,125,255,.9)";
-      ctx.lineWidth=7-k*2; ctx.setLineDash([26,18]); ctx.lineDashOffset=t*(k%2?-46:46);
-      ctx.beginPath(); ctx.ellipse(0,0,196-k*24,238-k*26,0,0,7); ctx.stroke(); }
+  if(S.phaseIdx===0){ ctx.save(); ctx.translate(262,784); ctx.scale(1,0.30);
+    for(let k=0;k<3;k++){ ctx.strokeStyle=k%2?"rgba(72,202,228,.8)":"rgba(199,125,255,.95)";
+      ctx.lineWidth=9-k*2; ctx.setLineDash([30,20]); ctx.lineDashOffset=t*(k%2?-52:52);
+      ctx.beginPath(); ctx.arc(0,0,212-k*30,0,7); ctx.stroke(); }
     ctx.setLineDash([]); ctx.restore(); }
   if(ART.dragonReady) drawDragonSprite(t); else drawDragonFallback(t);
   // minion bayangan
-  for(let i=0;i<S.minions;i++){ const x=74+i*132,y=640+Math.sin(t*3+i*2)*7;
+  for(let i=0;i<S.minions;i++){ const x=[58,132,408,482][i],y=766+(i%2)*18+Math.sin(t*3+i*2)*2;
     ctx.save(); ctx.translate(x,y);
     ctx.globalAlpha=0.3; ctx.fillStyle="#0a0618";
     ctx.beginPath(); ctx.ellipse(0,34,24,6,0,0,7); ctx.fill(); ctx.globalAlpha=1;
@@ -541,14 +621,14 @@ function drawWorld(t){
       ctx.fillStyle="#ffd60a";
       ctx.beginPath(); ctx.ellipse(sx,sy+7,3.6,6.5,0,0,7); ctx.fill(); ctx.globalAlpha=1; } }
   // Ancient Crystal: glow + cincin rune (posisi crystal di art arena)
-  const ready=S.crystal>=CFG.crystalMax;
-  const cxx=ART.bgReady?270:270, cyy=ART.bgReady?824:812;
+  const ready=S.crystal>=S.crystalMax;
+  const cxx=270, cyy=ART.bgReady?762:812;
   const cpulse=0.8+0.2*Math.sin(t*(ready?7:3));
   const cglow=ctx.createRadialGradient(cxx,cyy,4,cxx,cyy,(ready?118:74)*cpulse);
   cglow.addColorStop(0,ready?"rgba(202,240,248,.75)":"rgba(72,202,228,.4)");
   cglow.addColorStop(1,"rgba(72,202,228,0)");
   ctx.fillStyle=cglow; ctx.beginPath(); ctx.arc(cxx,cyy,(ready?118:74)*cpulse,0,7); ctx.fill();
-  ctx.save(); ctx.translate(cxx,cyy+34); ctx.scale(1,0.32);
+  ctx.save(); ctx.translate(cxx,cyy+52); ctx.scale(1,0.32);
   ctx.strokeStyle=ready?"rgba(255,193,7,.95)":"rgba(72,202,228,.75)"; ctx.lineWidth=4;
   ctx.setLineDash([16,12]); ctx.lineDashOffset=-t*36;
   ctx.beginPath(); ctx.arc(0,0,58,0,7); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
@@ -559,7 +639,7 @@ function drawWorld(t){
   // Guardian chibi: dua klaster kiri-kanan crystal
   const n=Math.min(24,8+S.guardians);
   for(let i=0;i<n;i++){ const side=i%2?1:-1, idx=Math.floor(i/2);
-    const gx=270+side*(86+(idx%4)*42), gy=806+Math.floor(idx/4)*38;
+    const gx=270+side*(92+(idx%4)*40), gy=838+Math.floor(idx/4)*34;
     drawGuardian(gx,gy,i,t); }
   // kunang-kunang ambient
   for(let i=0;i<22;i++){ const fx=(i*83+Math.sin(t*0.7+i*2.1)*26+540)%540;
@@ -601,6 +681,7 @@ function drawFx(dt){
 /* ================= HUD + LOOP ================= */
 let hudTimer=0;
 function updateHud(){
+  flushLog();
   $("raidLabel").textContent="ASTRALIA RAID #"+String(raidNo).padStart(3,"0")+" · BOSS LV"+S.level;
   $("bossHpFill").style.width=(S.bossHp/S.bossMaxHp*100)+"%";
   $("bossHpText").textContent=fmt(S.bossHp)+" / "+fmt(S.bossMaxHp);
@@ -609,10 +690,13 @@ function updateHud(){
   $("phaseLabel").textContent=CFG.phases[S.phaseIdx][0];
   const s=Math.max(0,Math.ceil(S.phaseTime));
   $("timer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
-  $("crystalText").textContent=fmt(S.crystal)+" / 1.000"+(S.crystal>=CFG.crystalMax?" — ULTIMATE READY!":"");
-  $("crystalFill").style.width=(S.crystal/CFG.crystalMax*100)+"%";
-  $("crystalWrap").classList.toggle("ready",S.crystal>=CFG.crystalMax);
-  const top=[...S.users.entries()].sort((a,b)=>b[1].total-a[1].total).slice(0,5);
+  $("crystalText").textContent=fmt(S.crystal)+" / "+fmt(S.crystalMax)+(S.crystal>=S.crystalMax?" — ULTIMATE READY!":"");
+  $("crystalFill").style.width=(S.crystal/S.crystalMax*100)+"%";
+  $("crystalWrap").classList.toggle("ready",S.crystal>=S.crystalMax);
+  const top=[]; // top-5 linear, tanpa sort semua user tiap 0,12 dtk
+  for(const e of S.users.entries()){ if(top.length<5||e[1].total>top[top.length-1][1].total){
+    let i=top.length; while(i>0&&top[i-1][1].total<e[1].total)i--;
+    top.splice(i,0,e); if(top.length>5)top.pop(); } }
   $("lbList").innerHTML=top.length?top.map(([n,u])=>"<li>@"+n+" · "+fmt(u.total)+"</li>").join(""):"<li>—</li>";
   const vc=Object.entries(S.votes).map(([k,v])=>k+" "+v.size).join(" · ");
   $("voteInfo").textContent="🗳️ "+vc+" ("+Math.ceil(S.voteTimer)+"d)";
@@ -621,7 +705,7 @@ function updateHud(){
     "Like "+fmt(S.stats.likes)+" · Comment "+fmt(S.stats.comments)+" · Gift "+fmt(S.stats.gifts)+
     " · Follow "+fmt(S.stats.follows)+" · Share "+fmt(S.stats.shares)+"\n"+
     "Event diproses "+fmt(S.stats.processed)+" · ditolak/dropped "+fmt(S.stats.dropped)+
-    " · antrean "+(giftQueue.length+normalQueue.length)+"\n"+
+    " · antrean "+queueLen()+"\n"+
     "Total damage komunitas "+fmt(S.stats.damage)+(emergency?"\n🛑 EMERGENCY STOP AKTIF":"");
 }
 let lastTs=performance.now();
@@ -640,7 +724,8 @@ function frame(ts){
         S.bossAtkTimer=(S.phaseIdx>=2?CFG.bossAtkEveryRage:CFG.bossAtkEvery)*(S.time<S.slowUntil?1.7:1);}
     }
     if(S.phaseTime<=0){
-      if(S.phaseIdx<3){S.phaseIdx++;S.phaseTime=CFG.phases[S.phaseIdx][1];
+      if(S.phaseIdx<3){ if(S.phaseIdx===0)adaptBossHp();
+        S.phaseIdx++;S.phaseTime=CFG.phases[S.phaseIdx][1];
         banner(CFG.phases[S.phaseIdx][0],S.phaseIdx===2?"Boss berubah — serangan lebih intens!":S.phaseIdx===3?"Serangan terakhir, Guardians!":"");
         log("⚔️ Fase "+CFG.phases[S.phaseIdx][0]+" dimulai!"); beep(587,.25,"triangle",.07);}
       else if(S.phaseIdx===3) endRaid(false);       // waktu habis, boss masih hidup
@@ -686,7 +771,10 @@ addEventListener("keydown",e=>{
   else if(k==="L")enqueueEvent({type:"LIKE",user,count:100});
   else if(k==="G")enqueueEvent({type:"GIFT",user,tier:1,repeat:1});
 });
-window.MRL={get state(){return S;},enqueueEvent,nextRaid,normalizeTikFinity,CFG};
+window.MRL={get state(){return S;},enqueueEvent,nextRaid,normalizeTikFinity,CFG,
+  debug:()=>({queue:queueLen(),giftQueue:giftQueue.length-giftHead,
+    normalQueue:normalQueue.length-normalHead,projectiles:projectiles.length,
+    particles:particles.length,floats:floats.length,users:S.users.size})};
 </script>
 </body>
 </html>

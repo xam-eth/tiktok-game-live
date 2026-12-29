@@ -61,8 +61,9 @@ assert(MRL.state.stats.likes > 0, "like simulator mengisi energi/statistik");
 const hpBefore = MRL.state.bossHp, cap = MRL.state.bossMaxHp * 0.025;
 MRL.enqueueEvent({ type: "GIFT", user: "sultan", tier: 3, repeat: 10000 });
 step(2);
-assert.strictEqual(MRL.state.users.get("sultan").gift, cap,
-  "damage gift raksasa tepat dibatasi cap 2,5% HP maks");
+assert(MRL.state.users.get("sultan").gift <= cap &&
+       MRL.state.users.get("sultan").gift >= cap - 1,
+  "damage gift raksasa dibatasi cap 2,5% HP maks (pembulatan ke bawah)");
 
 // Command cooldown per pengguna: spam FIRE dari user sama dihitung sekali
 const dmgBefore = MRL.state.stats.damage, dropBefore = MRL.state.stats.dropped;
@@ -76,6 +77,7 @@ assert.strictEqual(MRL.state.users.get("spammer").total, 30 * 10,
 const gBefore = MRL.state.guardians;
 MRL.enqueueEvent({ type: "FOLLOW", user: "baru" });
 MRL.state.villageHp = 50;
+MRL.state.healReadyAt = 0; // isolasi heal penuh dari cooldown global anti-jenuh v0.3
 MRL.enqueueEvent({ type: "COMMAND", user: "healer1", cmd: "HEAL" });
 step(2);
 assert(MRL.state.guardians >= gBefore + 1 && MRL.state.users.has("baru"),
@@ -84,11 +86,11 @@ assert(MRL.state.users.get("healer1").free >= 120 && MRL.state.villageHp > 46,
   "HEAL memulihkan Village HP (serangan boss bersamaan bisa mengurangi lagi)");
 
 // Ultimate hanya jalan saat crystal penuh, lalu crystal reset
-MRL.state.crystal = 1000;
+MRL.state.crystal = MRL.state.crystalMax; // crystal adaptif v0.3
 const hp2 = MRL.state.bossHp;
 MRL.enqueueEvent({ type: "COMMAND", user: "ult1", cmd: "ULTIMATE" });
 step(2);
-assert(MRL.state.crystal < 1000 && MRL.state.bossHp < hp2, "Ultimate menghabiskan crystal dan memberi damage");
+assert(MRL.state.crystal < MRL.state.crystalMax && MRL.state.bossHp < hp2, "Ultimate menghabiskan crystal dan memberi damage");
 
 // Boss mati -> RESULT dengan gelar, lalu raid berikutnya otomatis
 MRL.state.bossHp = 10;

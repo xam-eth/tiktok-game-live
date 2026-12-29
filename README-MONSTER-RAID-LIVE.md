@@ -1,4 +1,4 @@
-# MONSTER RAID LIVE — MVP v0.2
+# MONSTER RAID LIVE — MVP v0.3
 
 Game TikTok LIVE **Community vs Boss**: penonton jadi Guardians di dunia
 Astralia dan melawan Shadow Dragon bersama-sama lewat Like, Comment,
@@ -15,15 +15,23 @@ Default demo: speed 4×, skala damage 10×, simulator penonton ON —
 supaya siklus raid 4 menit bisa dinilai tanpa event LIVE asli.
 Untuk balance GDD asli: speed 1×, skala damage 1×, simulator OFF.
 
-## Yang sudah jalan di v0.2
+## Yang sudah jalan di v0.3
 
 - Siklus raid 240 detik: Summoning 20 → Battle 120 → Rage 45 →
   Final Assault 30 → Result 25, lalu raid berikutnya otomatis
   (boss naik level kalau menang).
-- Art v0.2: arena Astralia lukisan original (`assets/arena-astralia.jpg`:
-  kastil, pulau melayang, desa, Ancient Crystal) + sprite Shadow Dragon
-  original (`assets/shadow-dragon.webp`, core crystal di dada) dengan
-  animasi melayang/napas, portal summoning berputar, glow rage + bara,
+- Balance adaptif v0.3 (hasil stress test, `docs/BALANCE.md`): HP
+  boss ditetapkan di akhir Summoning dari aktivitas Guardians
+  terukur (700–160.000) supaya komunitas kecil bisa menang dan
+  komunitas besar tetap tertantang; crystal Ultimate adaptif,
+  cap Ultimate/vote sebagai % HP boss, anti-jenuh HEAL/SHIELD/ICE,
+  dan perbaikan performa antrean/FX untuk banjir event.
+- Art v0.3: arena Astralia sudut kamera 3/4 lukisan original
+  (`assets/arena-astralia.jpg`: jalan desa diagonal, kastil, pulau
+  melayang, plaza Ancient Crystal) + sprite Shadow Dragon 2D pose
+  berdiri 3/4 (`assets/shadow-dragon.webp`, core crystal di dada)
+  yang berpijak di plaza dengan bayangan kontak, napas dari pivot
+  kaki, cincin rune summoning di tanah, glow rage + bara,
   tint beku saat ICE slow, flash putih saat kena hit, Guardian chibi
   (pedang/perisai/tongkat), minion bayangan, desa berasap/terbakar saat
   Village HP rendah, kunang-kunang, dan vignette. Bila aset gagal dimuat,
@@ -50,16 +58,19 @@ Untuk balance GDD asli: speed 1×, skala damage 1×, simulator OFF.
 - **Payload TikFinity UNVERIFIED** — belum ada capture asli dari PC
   LIVE; normalizer adalah dugaan defensif, bukan bentuk resmi.
   Gerbangnya sama seperti TROLL WARS Phase 0.
-- Art v0.2 adalah aset original untuk game ini (bukan lisensi pihak
-  ketiga); animasi sprite masih transformasi (melayang/skala/glow),
-  belum frame-by-frame.
+- Art v0.3 adalah aset original untuk game ini (bukan lisensi pihak
+  ketiga); animasi sprite masih transformasi (napas/lunge/glow dari
+  pivot kaki), belum frame-by-frame.
 - Belum dibungkus .exe (Electron) dan belum diuji di TikTok LIVE
   Studio; browser lokal adalah bentuk MVP yang ditetapkan di
   `docs/SPEC-MVP.md`.
-- Balance angka awal dari GDD §5 (`config/balance.json`), belum
-  divalidasi volume penonton LIVE sebenarnya.
+- Balance v0.3 dikalibrasi simulasi headless dengan asumsi laju
+  penonton eksplisit (`docs/BALANCE.md`), belum divalidasi volume
+  penonton LIVE sebenarnya.
 
 ## Uji
 
-`node tests/logic.test.js` — menjalankan logika game headless
-(simulator, fase, damage cap gift, normalizer, delta like).
+`node tests/logic.test.js` — logika game headless (simulator, fase,
+damage cap gift, normalizer, delta like).
+`node tests/stress-balance.js` — simulasi balancing 10–1.000 penonton;
+`--stress` untuk banjir event, `--sensitivity` untuk laju 0,5×/2×.

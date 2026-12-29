@@ -1,4 +1,4 @@
-# MONSTER RAID LIVE — Spesifikasi MVP v0.1
+# MONSTER RAID LIVE — Spesifikasi MVP v0.3
 
 Sumber: GDD v1.0 dari Raka, diterima 2026-12-29. Dokumen ini menetapkan
 keputusan yang di GDD masih terbuka, supaya development bisa jalan tanpa
@@ -35,19 +35,24 @@ menebak. Keputusan bisa diubah Raka; perubahan dicatat di sini.
   Supporter (gift), Community Hero (interaksi gratis).
 - Tidak menjanjikan hadiah uang/keuntungan finansial dari gift.
 
-## Balance awal (parameter, bukan angka final)
+## Balance v0.3 (adaptif, hasil stress test)
 
-Lihat `config/balance.json`. Nilai mengikuti contoh GDD §5:
-Boss Lv1 100.000 HP, FIRE 30, ICE 20+slow, Ultimate 2.000,
-gift kecil 150 / menengah 700 / premium 2.000.
-Ambang tier gift berdasarkan nilai koin dapat diubah di dashboard admin
-karena katalog gift berbeda per negara.
-
-Catatan penyeimbangan prototipe: dengan HP 100.000, satu raid penuh
-membutuhkan volume interaksi LIVE sungguhan. Mode demo di dashboard
-(speed + simulator otomatis + skala damage) ada supaya loop 4 menit bisa
-dinilai tanpa menunggu ribuan event asli. Angka final ditetapkan setelah
-uji LIVE dengan volume penonton sebenarnya.
+Lihat `config/balance.json` dan `docs/BALANCE.md`. Nilai command/gift
+mengikuti contoh GDD §5 (FIRE 30, ICE 20+slow, Ultimate 2.000,
+gift 150/700/2.000), tetapi HP boss tidak lagi tetap 100.000:
+simulasi `tests/stress-balance.js` menunjukkan HP tetap hanya bisa
+dimenangkan ±1.000 penonton konkuren (win 0% di 10–300 penonton).
+Sejak v0.3 HP boss ditetapkan di akhir Summoning dari aktivitas
+terukur (diklem 700–160.000, +6%/level), crystal Ultimate adaptif
+1.000–6.000 (maks ±1 Ultimate/45 dtk), Ultimate dibatasi 5% HP maks,
+bonus vote 2% HP maks, cap gift 2,5% juga berlaku di Final Assault,
+dan HEAL/SHIELD/ICE punya anti-jenuh supaya tidak permanen di
+penonton besar. Hasil simulasi: win 40/65/75/80/65% pada
+10/30/100/300/1.000 penonton konkuren (asumsi laju di BALANCE.md,
+belum dari LIVE asli). Ambang tier gift berdasarkan nilai koin dapat
+diubah di dashboard admin karena katalog gift berbeda per negara.
+Mode demo (speed + simulator + skala damage) tetap ada untuk menilai
+loop tanpa event asli; HP adaptif mengikuti skala damage demo.
 
 ## Gerbang sebelum LIVE asli
 
@@ -56,7 +61,8 @@ uji LIVE dengan volume penonton sebenarnya.
    Sampai itu terjadi statusnya **UNVERIFIED**.
 2. Uji Window Capture vs Browser Source di TikTok LIVE Studio pada PC
    streamer (akses localhost/origin).
-3. Stress test: ratusan event bersamaan, gift combo, like kumulatif.
+3. Stress test headless selesai v0.3 (`tests/stress-balance.js`,
+   `docs/BALANCE.md`); ulangi dengan laju event dari capture LIVE asli.
 4. Satu sesi LIVE pendek, bandingkan engagement/gift vs baseline tanpa
    game selama beberapa sesi (GDD §10), bukan satu sesi ramai.
 

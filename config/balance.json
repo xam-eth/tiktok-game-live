@@ -1,1 +1,106 @@
-{"boss_ai":{"attack_interval_seconds":6,"rage_attack_interval_seconds":3.5,"thresholds_percent_hp":{"rage":20,"shadow_wave":70,"summon_minions":40},"village_damage_percent_per_attack":[2,4]},"commands":{"FIRE":{"damage":30},"HEAL":{"village_heal_percent":3},"ICE":{"damage":20,"slow_seconds":6},"SHIELD":{"damage_reduction":0.7,"shield_seconds":10},"ULTIMATE":{"damage":2000,"requires_crystal_energy":1000},"cooldown_seconds_per_user":3,"vote_window_seconds":15},"gift_tiers":{"combo":"damage = tier_damage * sqrt(repeat), dibatasi cap yang sama","note":"Ambang nilai koin dapat diubah di dashboard; katalog gift berbeda per negara.","single_gift_damage_cap_percent_of_boss_max_hp":2.5,"tier1_magic_attack":{"damage":150,"max_coin_value":9},"tier2_hero_skill":{"damage":700,"max_coin_value":99},"tier3_legendary_ultimate":{"damage":2000,"max_coin_value":null}},"like":{"crystal_energy_max":1000,"energy_per_like":1},"note":"Parameter awal dari GDD v1.0 §5. Bukan konversi resmi koin TikTok. Ubah setelah uji LIVE.","raid":{"boss_hp_growth_per_level":1.15,"boss_hp_level_1":100000,"phases_seconds":{"battle":120,"final":30,"rage":45,"result":25,"summon":20},"village_hp_percent":100},"version":"0.1.0"}
+{
+  "version": "0.3.0",
+  "note": "v0.3 hasil stress test + simulasi balancing (tests/stress-balance.js, docs/BALANCE.md). Bukan konversi resmi koin TikTok. Asumsi laju penonton belum dari LIVE asli.",
+  "raid": {
+    "phases_seconds": {
+      "summon": 20,
+      "battle": 120,
+      "rage": 45,
+      "final": 30,
+      "result": 25
+    },
+    "village_hp_percent": 100,
+    "boss_hp": "ADAPTIF: ditetapkan di akhir Summoning dari aktivitas terukur (damage summon + proyeksi Ultimate dari laju like), diklem ke damage raid sebelumnya 0,55x-1,8x",
+    "boss_hp_min": 700,
+    "boss_hp_max": 160000,
+    "boss_hp_provisional_summoning": 20000,
+    "adapt_late_factor": 1.25,
+    "adapt_hp_factor_base": 0.76,
+    "adapt_size_bonus": "0,18 x gaussian(log10(proyeksi), puncak di 10^4,6, sigma 0,7 kiri / 0,32 kanan)",
+    "boss_level_growth_per_level": 0.06,
+    "summon_damage_credit_cap_percent_of_max_hp": 20
+  },
+  "commands": {
+    "cooldown_seconds_per_user": 3,
+    "vote_window_seconds": 15,
+    "FIRE": {
+      "damage": 30
+    },
+    "ICE": {
+      "damage": 20,
+      "slow_seconds": 6,
+      "boss_slow_immunity_after_seconds": 12
+    },
+    "HEAL": {
+      "village_heal_percent": 3,
+      "full_heal_global_cooldown_seconds": 6,
+      "small_heal_percent": 0.1
+    },
+    "SHIELD": {
+      "damage_reduction": 0.7,
+      "shield_seconds": 10,
+      "fatigue_seconds_after": 8,
+      "refresh_during_fatigue": "tidak memperpanjang"
+    },
+    "ULTIMATE": {
+      "damage": 2000,
+      "damage_cap_percent_of_boss_max_hp": 5,
+      "requires_crystal_energy": "adaptif 1000-6000 (target maks ~1 Ultimate/45dtk dari laju like summon)"
+    },
+    "vote_bonus": {
+      "FIRE_damage": 300,
+      "ICE_damage": 200,
+      "damage_cap_percent_of_boss_max_hp": 2,
+      "HEAL_village_percent": 6,
+      "SHIELD_seconds": 15,
+      "min_unique_voters": 3
+    }
+  },
+  "like": {
+    "crystal_energy_max": "adaptif, lihat ULTIMATE",
+    "energy_per_like": 1
+  },
+  "gift_tiers": {
+    "note": "Ambang nilai koin dapat diubah di dashboard; katalog gift berbeda per negara.",
+    "single_gift_damage_cap_percent_of_boss_max_hp": 2.5,
+    "cap_berlaku_juga_di_final_assault": true,
+    "combo": "damage = tier_damage * sqrt(repeat), dibatasi cap yang sama",
+    "tier1_magic_attack": {
+      "damage": 150,
+      "max_coin_value": 9
+    },
+    "tier2_hero_skill": {
+      "damage": 700,
+      "max_coin_value": 99
+    },
+    "tier3_legendary_ultimate": {
+      "damage": 2000,
+      "max_coin_value": null
+    }
+  },
+  "boss_ai": {
+    "attack_interval_seconds": 6,
+    "rage_attack_interval_seconds": 3.5,
+    "thresholds_percent_hp": {
+      "shadow_wave": 70,
+      "summon_minions": 40,
+      "rage": 20
+    },
+    "village_damage_percent_per_attack": [
+      2,
+      4
+    ],
+    "attack_scale": "0,7 + 0,9*sqrt(HPmaks/100000), diklem 0,7-1,7"
+  },
+  "performance": {
+    "event_budget_per_frame": 80,
+    "gift_max_share_of_budget_percent": 75,
+    "queue_cap_gift": 3000,
+    "queue_cap_normal": 6000,
+    "fx_cap": {
+      "projectiles": 140,
+      "particles": 500,
+      "floats": 28
+    }
+  }
+}
