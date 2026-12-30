@@ -1,5 +1,2 @@
 *.zip
-assets-src/
-preview-art-v0.2.jpg
-*.muse-github-snapshot-sync.json
-*.muse-github-snapshot-sync.json.tmp-*
+preview/
