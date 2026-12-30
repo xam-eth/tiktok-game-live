@@ -128,6 +128,43 @@
   <b>?q=low</b> performa ringan. Keyboard F/I/H/S/U/L/G, M mute.</p>
 </div>
 <div id="loading">MONSTER RAID LIVE<small>memuat Astralia (Three.js WebGL)…</small></div>
+<script>
+/* Penangkap error boot: kegagalan script/aset/module tidak boleh diam selamanya. */
+(function () {
+  var shown = false;
+  function showBootError(msg) {
+    if (shown || window.__mrlReady) return;
+    shown = true;
+    var el = document.getElementById("loading");
+    if (!el) return;
+    el.style.display = "flex";
+    el.innerHTML = "Gagal memuat Astralia<small>" +
+      String(msg || "error tidak diketahui").replace(/[<>&]/g, "") +
+      "</small><button onclick=\"location.reload()\" style=\"pointer-events:auto;cursor:pointer;" +
+      "background:#1b1660;color:#ffd60a;border:1px solid #ffc107;border-radius:999px;" +
+      "padding:.5em 1.2em;font-weight:800;font-size:16px\">↻ Muat ulang</button>";
+  }
+  window.__mrlBootError = showBootError;
+  addEventListener("error", function (e) {
+    var t = e && e.target;
+    if (t && t !== window && (t.src || t.href)) {
+      showBootError("File gagal dimuat: " + (t.src || t.href));
+    } else if (e && e.message) {
+      showBootError(e.message);
+    }
+  }, true);
+  addEventListener("unhandledrejection", function (e) {
+    var r = e && e.reason;
+    showBootError(r && r.message || r);
+  });
+  setTimeout(function () {
+    if (!window.__mrlReady) {
+      showBootError("Timeout 20 detik: Astralia belum selesai dimuat. " +
+        "Periksa koneksi lalu muat ulang.");
+    }
+  }, 20000);
+})();
+</script>
 <script src="js/model-arena.js"></script>
 <script src="js/model-dragon.js"></script>
 <script src="js/model-guardian.js"></script>

@@ -794,6 +794,7 @@ buildWorld().then(() => {
   if (st) setupState(st);
   if (!st) showBanner("SUMMONING", "Ketik FIRE / ICE / HEAL / SHIELD · Follow = jadi Guardian");
   updateHud();
+  window.__mrlReady = true;
   $("loading").style.display = "none";
   if (LIVE) connectTikFinity();
   requestAnimationFrame(frame);
@@ -801,6 +802,7 @@ buildWorld().then(() => {
     debug: () => ({ ...raid.debug(), projectiles: projectiles.length,
       guardiansShown: guardianInst.length ? guardianInst[0].inst.count : 0 }) };
 }).catch(err => {
-  $("loading").innerHTML = "Gagal memuat Astralia<small>" + String(err && err.message || err) + "</small>";
+  if (window.__mrlBootError) window.__mrlBootError(err && err.message || err);
+  else $("loading").innerHTML = "Gagal memuat Astralia<small>" + String(err && err.message || err) + "</small>";
   console.error(err);
 });
