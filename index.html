@@ -2,779 +2,141 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MONSTER RAID LIVE — MVP v0.3</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MONSTER RAID LIVE — Three.js WebGL</title>
 <style>
-  :root{--gold:#ffc107;--red:#e63946;--blue:#4361ee;--panel:rgba(10,10,28,.72);--ink:#fff}
-  *{box-sizing:border-box} body{margin:0;background:#0b0b1e;color:var(--ink);font-family:system-ui,Segoe UI,Roboto,sans-serif}
-  #wrap{display:flex;gap:16px;justify-content:center;align-items:flex-start;padding:14px;flex-wrap:wrap}
-  /* ===== Stage portrait 9:16 — ini area yang di-capture LIVE Studio ===== */
-  #stage{position:relative;width:min(92vw,calc(94vh * 9 / 16));aspect-ratio:9/16;background:#141433;border-radius:18px;overflow:hidden;box-shadow:0 12px 50px rgba(0,0,0,.6);flex:none}
-  #game{position:absolute;inset:0;width:100%;height:100%}
-  .hud{position:absolute;pointer-events:none;text-shadow:0 2px 6px rgba(0,0,0,.85)}
-  #topbar{top:0;left:0;right:0;padding:3.2% 4% 0;text-align:center}
-  #raidLabel{font-size:clamp(10px,2.6cqw,15px);letter-spacing:.18em;color:var(--gold);font-weight:700}
-  #bossName{font-size:clamp(20px,6.4cqw,38px);font-weight:900;letter-spacing:.06em;line-height:1.05;background:linear-gradient(180deg,#fff7d6,#ffc107 55%,#ff8500);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 3px rgba(0,0,0,.85))}
-  #bossHpWrap{height:4.2%;min-height:20px;background:rgba(0,0,0,.68);border:2px solid rgba(255,193,7,.85);border-radius:999px;overflow:hidden;position:relative;margin-top:4px;box-shadow:0 0 14px rgba(230,57,70,.45),inset 0 2px 6px rgba(0,0,0,.8)}
-  #bossHpFill{height:100%;width:100%;background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 2px,transparent 2px 54px),linear-gradient(180deg,#ffb3ab,#e63946 45%,#9d0208);transition:width .25s}
-  #bossHpText{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(11px,3cqw,17px)}
-  #statsRow{display:flex;justify-content:space-between;gap:2%;margin-top:6px;font-size:clamp(10px,2.9cqw,16px);font-weight:700}
-  .stat{background:linear-gradient(180deg,rgba(38,32,84,.82),rgba(10,10,28,.78));border:1px solid rgba(255,193,7,.45);border-radius:10px;padding:4px 8px;flex:1;box-shadow:0 3px 10px rgba(0,0,0,.45)}
-  .stat small{display:block;font-size:.68em;letter-spacing:.12em;opacity:.85}
-  #phaseBanner{top:18.5%;left:0;right:0;text-align:center;font-size:clamp(22px,7.5cqw,44px);font-weight:900;letter-spacing:.05em;opacity:0;transition:opacity .3s;color:#fff}
-  #phaseBanner small{display:block;font-size:.42em;color:var(--gold);letter-spacing:.14em}
-  #leaderboard{top:21%;right:3%;width:36%;background:linear-gradient(180deg,rgba(38,32,84,.78),rgba(10,10,28,.72));border:1px solid rgba(255,193,7,.45);border-radius:12px;padding:6px 9px;font-size:clamp(9px,2.6cqw,14px)}
-  #leaderboard b{color:var(--gold);letter-spacing:.1em;font-size:.85em}
-  #leaderboard ol{margin:4px 0 0;padding-left:1.2em} #leaderboard li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #crystalWrap{left:4%;right:52%;top:20.5%;background:linear-gradient(180deg,rgba(16,52,84,.82),rgba(10,10,28,.78));border:1px solid rgba(120,220,255,.6);border-radius:12px;padding:5px 9px;font-size:clamp(10px,2.9cqw,16px);font-weight:800}
-  #crystalBar{height:10px;background:rgba(255,255,255,.18);border-radius:99px;overflow:hidden;margin-top:3px}
-  #crystalFill{height:100%;width:0%;background:linear-gradient(90deg,#48cae4,#caf0f8);transition:width .25s}
-  #crystalWrap.ready{border-color:var(--gold);box-shadow:0 0 18px rgba(255,193,7,.75)}
-  #log{left:4%;right:34%;bottom:8.6%;height:6.2%;overflow:hidden;font-size:clamp(10px,2.8cqw,15px);font-weight:600}
-  #log div{background:rgba(0,0,0,.45);border-radius:8px;padding:2px 8px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #cmdHint{left:0;right:0;bottom:2.4%;text-align:center;font-weight:900;font-size:clamp(12px,3.8cqw,21px);letter-spacing:.04em}
-  #cmdHint span{background:linear-gradient(180deg,rgba(38,32,84,.88),rgba(10,10,28,.85));border:1px solid rgba(255,193,7,.55);border-radius:999px;padding:5px 14px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
-  #resultOverlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,5,20,.55);pointer-events:none}
-  #resultCard{background:var(--panel);border:2px solid var(--gold);border-radius:18px;padding:18px 22px;text-align:center;width:86%}
-  #resultCard h1{margin:0 0 6px;font-size:clamp(24px,8cqw,46px)} #resultCard p{margin:4px 0;font-size:clamp(12px,3.4cqw,18px)}
-  #stage{container-type:inline-size}
-  /* ===== Dashboard admin — di luar stage, tidak ikut ter-capture ===== */
-  #admin{width:min(92vw,380px);background:#171736;border:1px solid #33336b;border-radius:16px;padding:14px}
-  #admin h2{margin:0 0 4px;font-size:18px} #admin h3{margin:14px 0 6px;font-size:13px;letter-spacing:.1em;color:var(--gold)}
-  #admin p{font-size:12.5px;opacity:.85;line-height:1.45}
-  .row{display:flex;flex-wrap:wrap;gap:6px}
-  button{background:#26265c;color:#fff;border:1px solid #4a4aa0;border-radius:9px;padding:8px 10px;font-weight:700;cursor:pointer;font-size:13px}
-  button:hover{background:#33337a} button.warn{background:#6d1420;border-color:#a02c3a} button.go{background:#14532d;border-color:#22c55e}
-  button.on{background:var(--gold);color:#201600;border-color:var(--gold)}
-  label{font-size:12.5px;display:flex;align-items:center;gap:6px}
-  select,input[type=number]{background:#0f0f2c;color:#fff;border:1px solid #4a4aa0;border-radius:7px;padding:6px;width:74px}
-  #adminStats{font-size:12.5px;line-height:1.6;background:#10102a;border-radius:10px;padding:8px 10px;white-space:pre-line}
-  .badge{display:inline-block;background:#6d1420;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:800;letter-spacing:.06em}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#05031a;
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:#fff;
+    -webkit-user-select:none;user-select:none}
+  #gl{position:fixed;inset:0;display:block}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:2;
+    background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(2,0,18,.55) 100%)}
+  #hud{position:fixed;inset:0;z-index:3;pointer-events:none;
+    padding:max(2.2vh,14px) 4vw max(2.2vh,14px)}
+  .panel{background:rgba(8,6,38,.78);border:1px solid rgba(255,193,7,.55);
+    border-radius:14px;padding:.7em .9em;backdrop-filter:blur(3px)}
+  #raidLabel{text-align:center;color:#ffc107;font-weight:700;letter-spacing:.18em;
+    font-size:clamp(11px,2.6vw,20px);text-shadow:0 2px 8px #000}
+  #bossName{text-align:center;font-weight:900;letter-spacing:.04em;line-height:1.05;
+    font-size:clamp(28px,8.4vw,80px);white-space:nowrap;color:#ffd60a;
+    text-shadow:0 3px 0 #7a4d00,0 6px 22px rgba(0,0,0,.8)}
+  #bossBar{margin:.5em auto 0;height:clamp(18px,4.6vw,38px);max-width:920px;
+    background:rgba(10,4,30,.85);border:2px solid rgba(255,193,7,.7);border-radius:999px;overflow:hidden;position:relative}
+  #bossFill{height:100%;width:100%;background:linear-gradient(90deg,#d00000,#ff5964);transition:width .25s}
+  #bossHpText{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:clamp(12px,3.4vw,28px);text-shadow:0 2px 6px #000}
+  #chips{display:flex;gap:2vw;max-width:920px;margin:.7em auto 0}
+  .chip{flex:1;text-align:center}
+  .chip small{display:block;color:#cfc7ff;letter-spacing:.14em;font-size:clamp(9px,2.2vw,16px)}
+  .chip b{font-size:clamp(16px,4.6vw,36px)}
+  #midRow{display:flex;justify-content:space-between;align-items:flex-start;gap:3vw;margin-top:2.2vh}
+  #crystalWrap{width:42%}
+  #crystalWrap small{color:#a5f3fc;letter-spacing:.12em;font-size:clamp(9px,2.2vw,16px)}
+  #crystalBar{height:clamp(10px,2.6vw,20px);background:rgba(4,20,40,.9);border-radius:999px;overflow:hidden;margin-top:.35em}
+  #crystalFill{height:100%;width:0;background:linear-gradient(90deg,#0891b2,#67e8f9);transition:width .25s}
+  #crystalWrap.ready{box-shadow:0 0 22px rgba(103,232,249,.85);border-color:#67e8f9}
+  #lb{width:44%;font-size:clamp(11px,2.9vw,24px);line-height:1.45}
+  #lb h3{color:#ffc107;font-size:.85em;letter-spacing:.14em}
+  #lb ol{list-style:none}
+  #voteInfo{opacity:.85;font-size:.85em;margin-top:.3em}
+  #bottom{position:absolute;left:4vw;right:4vw;bottom:max(2.2vh,14px)}
+  #log{font-size:clamp(12px,3.2vw,26px);line-height:1.5;text-shadow:0 2px 8px #000;margin-bottom:.6em}
+  #hint{text-align:center;font-weight:800;font-size:clamp(13px,3.8vw,32px);
+    background:rgba(8,6,38,.85);border:1px solid rgba(255,193,7,.6);border-radius:14px;padding:.55em .4em}
+  #phaseBanner{position:absolute;left:0;right:0;top:34%;text-align:center;opacity:0;transition:opacity .3s;
+    font-weight:900;font-size:clamp(34px,11vw,96px);color:#ffd60a;text-shadow:0 4px 0 #7a4d00,0 10px 34px #000}
+  #phaseBanner small{display:block;font-size:.32em;color:#fff;letter-spacing:.08em}
+  #resultOverlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(3,0,20,.45)}
+  #resultCard{text-align:center;font-size:clamp(16px,4.4vw,36px);line-height:1.6;padding:1.2em 1.6em}
+  #resultCard h1{color:#ffd60a;font-size:2em}
+  .float{position:absolute;font-weight:900;pointer-events:none;text-shadow:0 2px 8px #000;
+    transform:translate(-50%,-50%);white-space:nowrap}
+  #soundBtn{position:fixed;right:12px;bottom:16vh;z-index:6;pointer-events:auto;cursor:pointer;
+    background:rgba(8,6,38,.8);color:#ffd60a;border:1px solid rgba(255,193,7,.6);
+    border-radius:999px;padding:.45em .9em;font-weight:700;font-size:14px}
+  #admin{position:fixed;z-index:7;right:10px;top:10px;width:min(340px,92vw);display:none;
+    background:rgba(10,8,40,.94);border:1px solid #ffc107;border-radius:14px;padding:14px;
+    font-size:14px;line-height:1.5;max-height:94vh;overflow:auto}
+  #admin h2{color:#ffc107;font-size:16px;margin-bottom:6px}
+  #admin button,#admin select,#admin input{background:#1b1660;color:#fff;border:1px solid #5b54c7;
+    border-radius:8px;padding:5px 9px;margin:2px;cursor:pointer}
+  #admin button.on{background:#7a4d00;border-color:#ffc107}
+  #adminStats{white-space:pre-wrap;opacity:.9;margin:8px 0}
+  #loading{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;gap:10px;
+    align-items:center;justify-content:center;background:#05031a;color:#ffd60a;font-weight:800;
+    font-size:clamp(18px,5vw,40px);text-align:center;padding:20px}
+  #loading small{color:#cfc7ff;font-weight:400;font-size:.45em}
 </style>
+<script type="importmap">
+{ "imports": {
+  "three": "./js/vendor/three.module.js"
+} }
+</script>
 </head>
 <body>
-<div id="wrap">
-  <div id="stage" aria-label="Area game portrait 9:16 untuk di-capture TikTok LIVE Studio">
-    <canvas id="game" width="540" height="960"></canvas>
-    <div class="hud" id="topbar">
-      <div id="raidLabel">ASTRALIA RAID #001 · LIVE RAID</div>
-      <div id="bossName">SHADOW DRAGON</div>
-      <div id="bossHpWrap"><div id="bossHpFill"></div><div id="bossHpText">100.000 / 100.000</div></div>
-      <div id="statsRow">
-        <div class="stat"><small>VILLAGE HP</small><span id="villageHp">100%</span></div>
-        <div class="stat"><small id="phaseLabel">SUMMONING</small><span id="timer">0:20</span></div>
-        <div class="stat"><small>GUARDIANS</small><span id="guardians">0</span></div>
-      </div>
-    </div>
-    <div class="hud" id="phaseBanner"></div>
-    <div class="hud" id="leaderboard"><b>TOP GUARDIANS</b><ol id="lbList"><li>—</li></ol><div id="voteInfo" style="margin-top:4px;opacity:.9"></div></div>
-    <div class="hud" id="crystalWrap">💎 CRYSTAL ENERGY <span id="crystalText">0 / 1.000</span><div id="crystalBar"><div id="crystalFill"></div></div></div>
-    <div class="hud" id="log"></div>
-    <div class="hud" id="cmdHint"><span>LIKE = energi · Ketik FIRE / ICE / HEAL / SHIELD</span></div>
-    <div id="resultOverlay"><div id="resultCard"></div></div>
+<canvas id="gl"></canvas>
+<div id="vignette"></div>
+<div id="hud">
+  <div id="raidLabel">ASTRALIA RAID #001 · LIVE RAID</div>
+  <div id="bossName">SHADOW DRAGON</div>
+  <div id="bossBar"><div id="bossFill"></div><div id="bossHpText">—</div></div>
+  <div id="chips">
+    <div class="chip panel"><small>VILLAGE HP</small><b id="villageHp">100%</b></div>
+    <div class="chip panel"><small id="phaseLabel">SUMMONING</small><b id="timer">0:20</b></div>
+    <div class="chip panel"><small>GUARDIANS</small><b id="guardians">0</b></div>
   </div>
-
-  <aside id="admin">
-    <h2>Dashboard Admin</h2>
-    <p>Panel ini <b>di luar stage</b> — capture hanya area game portrait di kiri.
-    Siklus raid asli 4 menit; pakai speed + simulator untuk menilai loop-nya.</p>
-    <div class="row">
-      <button id="btnPause" class="go">⏸ Pause</button>
-      <button id="btnReset">↺ Reset Raid</button>
-      <button id="btnNext">⏭ Raid Berikutnya</button>
-      <button id="btnEmergency" class="warn">🛑 Emergency Stop</button>
-    </div>
-    <h3>MODE DEMO</h3>
-    <div class="row">
-      <label>Speed <select id="selSpeed"><option value="1">1× asli</option><option value="4" selected>4×</option><option value="12">12×</option></select></label>
-      <label>Skala damage <select id="selDmg"><option value="1">1× balance GDD</option><option value="10" selected>10× demo</option><option value="40">40× demo cepat</option></select></label>
-      <button id="btnSim" class="on">Simulator penonton: ON</button>
-      <button id="btnSound">🔊 Suara: OFF</button>
-    </div>
-    <h3>TEST EVENT</h3>
-    <div class="row">
-      <button data-ev="like">❤️ Like +100</button>
-      <button data-ev="follow">🛡️ Follow</button>
-      <button data-ev="share">↗ Share</button>
-    </div>
-    <div class="row" style="margin-top:6px">
-      <button data-cmd="FIRE">🔥 FIRE</button><button data-cmd="ICE">❄️ ICE</button>
-      <button data-cmd="HEAL">💚 HEAL</button><button data-cmd="SHIELD">🛡️ SHIELD</button>
-      <button data-cmd="ULTIMATE">💎 ULTIMATE</button>
-    </div>
-    <div class="row" style="margin-top:6px">
-      <button data-gift="1">🎁 Gift T1</button><button data-gift="2">⚡ Gift T2</button>
-      <button data-gift="3">☄️ Gift T3</button><button data-gift="combo">🎁×10 Combo</button>
-    </div>
-    <h3>GIFT MAPPING (nilai koin)</h3>
-    <div class="row">
-      <label>T1 ≤ <input type="number" id="mapT1" value="9" min="0"></label>
-      <label>T2 ≤ <input type="number" id="mapT2" value="99" min="0"></label>
-      <span style="font-size:12px;opacity:.8">di atasnya = T3</span>
-    </div>
-    <h3>TIKFINITY <span class="badge">PAYLOAD UNVERIFIED</span></h3>
-    <p>Endpoint <code>ws://127.0.0.1:21213/</code>. Normalizer defensif; bentuk
-    payload asli belum terverifikasi sampai capture di PC LIVE. Simulator di
-    atas adalah jalur uji utama.</p>
-    <div class="row"><button id="btnTik">Hubungkan TikFinity</button><span id="tikStatus" style="font-size:12.5px">belum terhubung</span></div>
-    <h3>STATISTIK SESI</h3>
-    <div id="adminStats">—</div>
-    <p>Keyboard: F/I/H/S/U command, L like, G gift T1. Gift membeli momen,
-    bukan kemenangan: damage satu gift dibatasi 2,5% HP maks boss.</p>
-  </aside>
+  <div id="midRow">
+    <div id="crystalWrap" class="panel"><small id="crystalText">CRYSTAL ENERGY 0 / 1.000</small>
+      <div id="crystalBar"><div id="crystalFill"></div></div></div>
+    <div id="lb" class="panel"><h3>TOP GUARDIANS</h3><ol id="lbList"><li>—</li></ol>
+      <div id="voteInfo"></div></div>
+  </div>
+  <div id="phaseBanner"></div>
+  <div id="resultOverlay"><div id="resultCard" class="panel"></div></div>
+  <div id="bottom">
+    <div id="log"></div>
+    <div id="hint">LIKE = energi · Ketik FIRE / ICE / HEAL / SHIELD</div>
+  </div>
 </div>
-
-<script src="assets/art-data.js"></script>
-<script>
-"use strict";
-/* ================= KONFIG (cermin config/balance.json) ================= */
-const CFG = {
-  phases: [["SUMMONING",20],["BATTLE",120],["RAGE MODE",45],["FINAL ASSAULT",30],["RESULT",25]],
-  cmd: { FIRE:{dmg:30}, ICE:{dmg:20,slow:6}, HEAL:{heal:3}, SHIELD:{sec:10,red:0.7},
-         ULTIMATE:{dmg:2000,energy:1000} },
-  crystalMax: 1000, cmdCooldown: 3, voteWindow: 15,
-  giftDmg: {1:150, 2:700, 3:2000}, giftCapPct: 0.025,
-  bossAtkEvery: 6, bossAtkEveryRage: 3.5,
-  // v0.3 balancing adaptif (hasil stress test tests/stress-balance.js):
-  // HP boss ditetapkan di akhir Summoning dari aktivitas terukur, supaya
-  // komunitas kecil bisa menang dan komunitas besar tetap tertantang.
-  adapt: { minHp:700, maxHp:160000, lateFactor:1.25, hpFactor:0.76,
-           levelGrowth:0.06, ultCapPct:0.05, voteCapPct:0.02 },
-};
-const NAMES = ["bima_guardian","sari.plays","dimas_live","putri.astralia","rizkyy","nabila.h","fajar_raid","dewi.k","agus.t","rina.moon","yoga.pratama","intan.s","bagus_99","lia.cantik","eko.w","tania.r","hendra.g","maya.lestari","dodi.f","sinta.ayu"];
-const $ = id => document.getElementById(id);
-const fmt = n => Math.round(n).toLocaleString("id-ID");
-const rand = (a,b)=>a+Math.random()*(b-a);
-const pick = a=>a[Math.floor(Math.random()*a.length)];
-
-/* ================= STATE ================= */
-let S;
-function newRaid(level){
-  // HP provisional selama Summoning; HP final ditetapkan adaptBossHp()
-  // di akhir Summoning dari aktivitas terukur (v0.3).
-  const est = lastRaidDamage>0 ? lastRaidDamage*CFG.adapt.hpFactor : 20000;
-  const maxHp = Math.round(Math.min(CFG.adapt.maxHp,Math.max(CFG.adapt.minHp,est)));
-  return { level, phaseIdx:0, phaseTime:CFG.phases[0][1], time:0,
-    bossHp:maxHp, bossMaxHp:maxHp, villageHp:100, crystal:0, crystalMax:CFG.crystalMax, guardians:0,
-    shieldUntil:0, shieldFatigueUntil:0, slowUntil:0, slowImmuneUntil:0, healReadyAt:0, atkScale:1, adapted:false, bossAtkTimer:5, hitFlash:0, bossLunge:0, shake:0,
-    thresholds:{w70:false,w40:false,w20:false}, minions:0, result:null,
-    users:new Map(), cmdLast:new Map(), votes:{FIRE:new Set(),ICE:new Set(),HEAL:new Set(),SHIELD:new Set()},
-    voteTimer:CFG.voteWindow, giftCombo:{user:"",count:0,until:0},
-    stats:{likes:0,comments:0,gifts:0,follows:0,shares:0,processed:0,dropped:0,damage:0} };
-}
-let lastRaidDamage=0; // damage raid sebelumnya, prior untuk HP adaptif
-S = newRaid(1);
-let paused=false, emergency=false, speed=4, dmgScale=10, simOn=true, soundOn=false;
-let raidNo=1, sessionRaids=0, sessionWins=0;
-const giftQueue=[], normalQueue=[]; let giftHead=0, normalHead=0;
-const QUEUE_CAP={gift:3000, normal:6000}; // banjir event tidak menumbuhkan memori tanpa batas
-const queueLen=()=> (giftQueue.length-giftHead)+(normalQueue.length-normalHead);
-let pendingLikes=0, pendingLikeUsers=new Set();
-let projectiles=[], particles=[], floats=[], logLines=[];
-
-/* ================= AUDIO (sintesis, opsional) ================= */
-let AC=null;
-function beep(f,d=0.12,type="sine",g=0.05){ if(!soundOn) return;
-  try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
-    const o=AC.createOscillator(),gn=AC.createGain(); o.type=type;o.frequency.value=f;
-    gn.gain.setValueAtTime(g,AC.currentTime); gn.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+d);
-    o.connect(gn).connect(AC.destination); o.start(); o.stop(AC.currentTime+d);}catch(e){} }
-
-/* ================= EVENT PIPELINE =================
-   Tiga jalur antrean (GDD §6): gift prioritas, comment batching,
-   like/follow agregasi. Render tidak pernah menunggu antrean. */
-function enqueueEvent(ev){
-  if(emergency){ S.stats.dropped++; return; }
-  if(ev.type==="LIKE"){ pendingLikes+=ev.count||1; if(ev.user)pendingLikeUsers.add(ev.user); return; }
-  if(ev.type==="GIFT"){ if(giftQueue.length-giftHead>=QUEUE_CAP.gift){S.stats.dropped++;return;} giftQueue.push(ev); }
-  else { if(normalQueue.length-normalHead>=QUEUE_CAP.normal){S.stats.dropped++;return;} normalQueue.push(ev); }
-}
-function dequeue(queue,headName){ // head-pointer: hindari Array.shift() O(n) saat antrean besar
-  const head=headName==="gift"?giftHead:normalHead;
-  const ev=queue[head]; queue[head]=undefined;
-  const next=head+1;
-  if(next>1024 && next*2>=queue.length){ queue.splice(0,next); if(headName==="gift")giftHead=0; else normalHead=0; }
-  else if(headName==="gift") giftHead=next; else normalHead=next;
-  return ev;
-}
-function userRec(name){ if(!S.users.has(name))S.users.set(name,{total:0,gift:0,free:0}); return S.users.get(name); }
-function addScore(name,pts,kind){ const u=userRec(name); u.total+=pts; if(kind==="gift")u.gift+=pts; else u.free+=pts; }
-let logDirty=false;
-function log(msg){ logLines.unshift(msg); logLines=logLines.slice(0,3); logDirty=true; }
-function flushLog(){ if(!logDirty)return; logDirty=false;
-  $("log").innerHTML=logLines.map(l=>"<div>"+l+"</div>").join(""); }
-function banner(main,sub){ const b=$("phaseBanner"); b.innerHTML=main+(sub?"<small>"+sub+"</small>":"");
-  b.style.opacity=1; clearTimeout(b._t); b._t=setTimeout(()=>b.style.opacity=0,2600); }
-
-function processQueues(){
-  if(pendingLikes>0){ const n=pendingLikes; pendingLikes=0;
-    S.crystal=Math.min(S.crystalMax,S.crystal+n); S.stats.likes+=n; S.stats.processed++;
-    if(S.crystal>=S.crystalMax) log("💎 GUARDIANS UNITED — ULTIMATE READY! Ketik ULTIMATE");
-    pendingLikeUsers.clear(); }
-  // Budget 80/frame; gift prioritas tapi maks 75% budget supaya command
-  // tidak kelaparan saat banjir gift (temuan stress test).
-  let budget=80, giftBudget=60;
-  while(budget>0 && queueLen()>0){
-    const hasGift=giftQueue.length>giftHead, hasNormal=normalQueue.length>normalHead;
-    let ev;
-    if(hasGift && (giftBudget>0 || !hasNormal)){ ev=dequeue(giftQueue,"gift"); giftBudget--; }
-    else ev=dequeue(normalQueue,"normal");
-    budget--; S.stats.processed++; applyEvent(ev);
-  }
-}
-function applyEvent(ev){
-  if(S.phaseIdx===4) return; // RESULT: event tidak mengubah hasil
-  if(ev.type==="FOLLOW"){ S.guardians++; S.stats.follows++; addScore(ev.user,50,"free");
-    log("🛡️ @"+ev.user+" bergabung jadi Guardian!"); burst(270,760,"#7bf1a8",10); beep(660,.1); }
-  else if(ev.type==="SHARE"){ S.stats.shares++; addScore(ev.user,30,"free");
-    S.crystal=Math.min(S.crystalMax,S.crystal+25); log("↗ @"+ev.user+" membagikan LIVE (+25 energi)"); }
-  else if(ev.type==="COMMAND") applyCommand(ev.user,ev.cmd);
-  else if(ev.type==="GIFT") applyGift(ev);
-}
-function applyCommand(user,cmd){
-  const now=S.time, last=S.cmdLast.get(user)||-99;
-  if(now-last<CFG.cmdCooldown){ S.stats.dropped++; return; } // anti-spam per pengguna
-  S.cmdLast.set(user,now); S.stats.comments++;
-  if(S.votes[cmd]) S.votes[cmd].add(user); // vote = pengguna unik
-  if(cmd==="FIRE"){ damage(CFG.cmd.FIRE.dmg*dmgScale,user,"free","🔥","#ff8500"); }
-  else if(cmd==="ICE"){ if(now>=S.slowImmuneUntil){ S.slowUntil=now+CFG.cmd.ICE.slow;
-      S.slowImmuneUntil=S.slowUntil+12; } // boss kebal slow sesaat: ICE tidak permanen di penonton besar
-    damage(CFG.cmd.ICE.dmg*dmgScale,user,"free","❄️","#90e0ef"); }
-  else if(cmd==="HEAL"){ // heal penuh maks 1x/6dtk global; selebihnya kecil (anti-jenuh)
-    const full=now>=S.healReadyAt, amt=full?CFG.cmd.HEAL.heal:0.1;
-    if(full)S.healReadyAt=now+6;
-    S.villageHp=Math.min(100,S.villageHp+amt); addScore(user,full?120:30,"free");
-    if(full){ log("💚 @"+user+" Healing Wave — desa +"+amt+"%"); burst(270,800,"#7bf1a8",16); beep(520,.15); } }
-  else if(cmd==="SHIELD"){ // shield tidak bisa permanen: refresh/lelah tidak memperpanjang
-    if(now<S.shieldFatigueUntil){ addScore(user,30,"free"); }
-    else { S.shieldUntil=now+CFG.cmd.SHIELD.sec; S.shieldFatigueUntil=S.shieldUntil+8;
-      addScore(user,120,"free"); log("🛡️ @"+user+" Guardian Shield aktif!"); beep(440,.15,"triangle"); } }
-  else if(cmd==="ULTIMATE"){
-    if(S.crystal>=S.crystalMax){ S.crystal=0; banner("GUARDIANS UNITED!","ELEMENTAL BURST");
-      // Ultimate kuat tapi dibatasi % HP boss: tidak one-shot boss komunitas kecil
-      const ultDmg=Math.min(CFG.cmd.ULTIMATE.dmg*dmgScale,S.bossMaxHp*CFG.adapt.ultCapPct*dmgScale);
-      damage(ultDmg,user,"free","💎","#caf0f8",true); beep(880,.4,"sawtooth",.06); }
-    else log("💎 @"+user+" Ultimate belum siap ("+fmt(S.crystal)+"/"+fmt(S.crystalMax)+" energi)");
-  }
-}
-function applyGift(ev){
-  S.stats.gifts+=ev.repeat||1;
-  // Combo recognition: gift beruntun dari pengirim sama digabung tampilannya
-  if(S.giftCombo.user===ev.user && S.time<S.giftCombo.until) S.giftCombo.count+=ev.repeat||1;
-  else S.giftCombo={user:ev.user,count:ev.repeat||1,until:S.time+3};
-  S.giftCombo.until=S.time+3;
-  const base=CFG.giftDmg[ev.tier]||CFG.giftDmg[1];
-  const raw=base*Math.sqrt(ev.repeat||1)*dmgScale;         // diminishing return
-  const cap=S.bossMaxHp*CFG.giftCapPct;                    // satu gift ≠ kemenangan
-  const dmg=Math.min(raw,cap);
-  const label={1:"🎁 Magic Attack",2:"⚡ Hero Skill",3:"☄️ LEGENDARY ULTIMATE"}[ev.tier];
-  log(label+" dari @"+ev.user+(S.giftCombo.count>1?" · "+S.giftCombo.count+"× COMBO":""));
-  if(ev.tier===3) banner("☄️ METEOR SHOWER","@"+ev.user);
-  damage(dmg,ev.user,"gift","🎁","#ffc107",ev.tier>=2);
-  beep(ev.tier===3?220:ev.tier===2?330:494,.25,"triangle",.07);
-}
-function damage(amount,user,kind,icon,color,big){
-  if(S.bossHp<=0) return;
-  const finalMult = S.phaseIdx===3?1.5:1; // Final Assault
-  let dmg=Math.round(amount*finalMult);
-  if(kind==="gift")dmg=Math.min(dmg,Math.floor(S.bossMaxHp*CFG.giftCapPct)); // cap gift juga di Final Assault
-  S.bossHp=Math.max(0,S.bossHp-dmg); S.stats.damage+=dmg; S.hitFlash=0.15;
-  addScore(user,dmg,kind);
-  if(projectiles.length<140)projectiles.push({x:rand(60,480),y:820,tx:245+rand(-70,70),ty:560+rand(-80,80),t:0,color,big:!!big});
-  if(floats.length<28||big)floats.push({x:260+rand(-90,90),y:355,text:icon+" -"+fmt(dmg),color,t:0,big:!!big});
-  checkThresholds();
-  if(S.bossHp<=0) endRaid(true);
-}
-function checkThresholds(){
-  const pct=S.bossHp/S.bossMaxHp*100;
-  if(pct<=70&&!S.thresholds.w70){S.thresholds.w70=true;bossAttack(true);log("🌑 Shadow Wave! Boss menyerang desa!");}
-  if(pct<=40&&!S.thresholds.w40){S.thresholds.w40=true;S.minions=4;banner("MINIONS!","Shadow Dragon memanggil pasukan bayangan");log("👹 Minion bayangan muncul — desa terancam!");}
-  if(pct<=20&&!S.thresholds.w20){S.thresholds.w20=true;banner("🔥 RAGE!","HP Boss di bawah 20%");beep(160,.5,"sawtooth",.08);}
-}
-function bossAttack(wave){
-  S.bossLunge=0.45; S.shake=wave?7:4;
-  let dmg=(rand(2,4)*(wave?1.8:1)*(S.phaseIdx>=2?1.35:1)+S.minions*0.35)*S.atkScale;
-  if(S.time<S.shieldUntil) dmg*=(1-CFG.cmd.SHIELD.red);
-  if(S.time<S.slowUntil) dmg*=0.6;
-  S.villageHp=Math.max(0,S.villageHp-dmg);
-  if(projectiles.length<140)projectiles.push({x:140,y:550,tx:270+rand(-120,120),ty:800,t:0,color:"#9d4edd",big:wave});
-  if(floats.length<28||wave)floats.push({x:270,y:740,text:"🏘️ -"+dmg.toFixed(1)+"%",color:"#ff8fa3",t:0,big:wave});
-  beep(110,.3,"sawtooth",.05);
-  if(S.villageHp<=0) endRaid(false);
-}
-function adaptBossHp(){
-  if(S.adapted||S.phaseIdx!==0) return;
-  S.adapted=true;
-  const summonSec=CFG.phases[0][1], raidSec=215; // summon+battle+rage+final
-  // Skor aktivitas: damage terukur + proyeksi Ultimate dari laju like
-  // (like di bawah 1.000/raid tidak menghasilkan Ultimate, jadi tidak
-  // dihitung — penting untuk komunitas kecil).
-  const projLikes=S.stats.likes/summonSec*raidSec;
-  // Crystal adaptif: Ultimate ditargetkan maks ~1x/45dtk walau like banjir
-  S.crystalMax=Math.min(6000,Math.max(CFG.crystalMax,
-    Math.round(S.stats.likes/summonSec*45/100)*100));
-  S.crystal=Math.min(S.crystal,S.crystalMax);
-  const projUltDmg=Math.floor(projLikes/S.crystalMax)*1500*dmgScale;
-  const score=S.stats.damage + projUltDmg/raidSec*summonSec;
-  let projected=score/summonSec*raidSec*CFG.adapt.lateFactor;
-  if(lastRaidDamage>0) projected=Math.min(1.8*lastRaidDamage,Math.max(0.55*lastRaidDamage,projected));
-  // Faktor HP hasil kalibrasi simulasi: komunitas kecil diberi kelonggaran
-  // (variansi summon besar), menengah paling dekat ke proyeksi penuh, dan
-  // sangat besar sedikit turun karena bonus akhir (vote/Ultimate ter-cap)
-  // tidak lagi sebanding dengan laju summon.
-  const lg=Math.log10(Math.max(100,projected)), sigma=lg<4.6?0.7:0.32;
-  const sizeBonus=0.18*Math.exp(-Math.pow(lg-4.6,2)/(2*sigma*sigma));
-  const hp=projected*(CFG.adapt.hpFactor+sizeBonus)*(1+CFG.adapt.levelGrowth*(S.level-1));
-  S.bossMaxHp=Math.round(Math.min(CFG.adapt.maxHp,Math.max(CFG.adapt.minHp,hp)));
-  const credit=Math.min(S.stats.damage,S.bossMaxHp*0.2); // damage summon tetap dihitung, maks 20%
-  S.bossHp=Math.max(1,Math.round(S.bossMaxHp-credit));
-  S.atkScale=Math.min(1.7,Math.max(0.7,0.7+0.9*Math.sqrt(S.bossMaxHp/100000)));
-  log("🐉 Shadow Dragon menyesuaikan kekuatan dengan Guardians — HP "+fmt(S.bossMaxHp));
-}
-function endRaid(win){
-  if(S.phaseIdx===4) return;
-  lastRaidDamage=S.stats.damage;
-  S.phaseIdx=4; S.phaseTime=CFG.phases[4][1]; sessionRaids++; if(win)sessionWins++;
-  const arr=[...S.users.entries()].map(([name,u])=>({name,...u}));
-  const top=k=>arr.slice().sort((a,b)=>b[k]-a[k])[0];
-  S.result={win,mvp:top("total"),legendary:top("gift"),hero:top("free")};
-  banner(win?"🏆 VICTORY!":"🌑 DESA JATUH", win?"Treasure Gate terbuka":"Raid berikutnya disiapkan");
-  log(win?"🏆 Shadow Dragon kalah! Guardians menang!":"🌑 Desa jatuh… Guardians bangkit di raid berikutnya.");
-  if(win) for(let i=0;i<5;i++) burst(rand(60,480),rand(200,600),pick(["#ffc107","#7bf1a8","#90e0ef","#ff8fa3"]),26);
-  showResult(); beep(win?784:196,.6,"triangle",.08);
-}
-function showResult(){
-  const r=S.result; if(!r)return;
-  const line=(t,u)=>"<p>"+t+": <b>"+(u?"@"+u.name:"—")+"</b></p>";
-  $("resultCard").innerHTML="<h1>"+(r.win?"🏆 VICTORY":"🌑 DEFEAT")+"</h1>"+
-    "<p>ASTRALIA RAID #"+String(raidNo).padStart(3,"0")+" · Boss Lv"+S.level+"</p>"+
-    line("👑 MVP Guardian",r.mvp)+line("🎁 Legendary Supporter",r.legendary)+line("💚 Community Hero",r.hero)+
-    "<p style='opacity:.85'>Raid berikutnya mulai otomatis…</p>";
-  $("resultOverlay").style.display="flex";
-}
-function nextRaid(){
-  const lvl=S.result&&S.result.win?S.level+1:Math.max(1,S.level);
-  raidNo++; S=newRaid(lvl); projectiles=[];particles=[];floats=[];logLines=[];
-  $("resultOverlay").style.display="none"; log("🌀 Portal terbuka… Shadow Dragon Lv"+lvl+" datang!");
-  banner("SUMMONING","Ketik FIRE / ICE / HEAL / SHIELD · Follow = jadi Guardian");
-}
-
-/* ================= VOTE MAYORITAS ELEMEN ================= */
-function resolveVote(){
-  const counts=Object.entries(S.votes).map(([k,v])=>[k,v.size]).sort((a,b)=>b[1]-a[1]);
-  const [winner,n]=counts[0];
-  if(n>=3){ log("🗳️ Mayoritas elemen: "+winner+" ("+n+" Guardian) — serangan komunitas!");
-    const voteCap=S.bossMaxHp*CFG.adapt.voteCapPct*dmgScale;
-    if(winner==="FIRE") damage(Math.min(300*dmgScale,voteCap),"komunitas","free","🗳️🔥","#ff8500",true);
-    else if(winner==="ICE"){ if(S.time>=S.slowImmuneUntil){S.slowUntil=S.time+10;S.slowImmuneUntil=S.slowUntil+12;}
-      damage(Math.min(200*dmgScale,voteCap),"komunitas","free","🗳️❄️","#90e0ef",true);}
-    else if(winner==="HEAL"){S.villageHp=Math.min(100,S.villageHp+6);burst(270,800,"#7bf1a8",24);}
-    else if(winner==="SHIELD"){S.shieldUntil=S.time+15;}
-  }
-  for(const k in S.votes)S.votes[k].clear(); S.voteTimer=CFG.voteWindow;
-}
-
-/* ================= SIMULATOR PENONTON ================= */
-let simTimer=0;
-function simulate(dt){
-  if(!simOn||emergency||S.phaseIdx===4)return;
-  simTimer-=dt;
-  if(simTimer>0)return;
-  simTimer=rand(0.12,0.5);
-  const user=pick(NAMES), r=Math.random();
-  if(r<0.42) enqueueEvent({type:"LIKE",user,count:Math.floor(rand(5,60))});
-  else if(r<0.82) enqueueEvent({type:"COMMAND",user,cmd:pick(["FIRE","FIRE","ICE","HEAL","SHIELD","FIRE","ICE"])});
-  else if(r<0.88) enqueueEvent({type:"FOLLOW",user:pick(NAMES)+Math.floor(rand(10,99))});
-  else if(r<0.97) enqueueEvent({type:"GIFT",user,tier:Math.random()<0.7?1:2,repeat:1});
-  else enqueueEvent({type:"GIFT",user,tier:3,repeat:1});
-  if(S.crystal>=S.crystalMax&&Math.random()<0.5) enqueueEvent({type:"COMMAND",user:pick(NAMES),cmd:"ULTIMATE"});
-}
-
-/* ================= TIKFINITY (UNVERIFIED) =================
-   Normalizer defensif: bentuk payload asli belum terverifikasi.
-   Jangan kunci logika game ke field mentah; semua lewat enqueueEvent. */
-let tikWs=null,lastTotalLikes=null;
-function normalizeTikFinity(raw){
-  let m; try{m=typeof raw==="string"?JSON.parse(raw):raw;}catch(e){return null;}
-  const d=m.data||m; const ev=String(m.event||m.type||d.event||"").toLowerCase();
-  const user=String(d.uniqueId||d.nickname||(d.user&&(d.user.uniqueId||d.user.nickname))||"penonton");
-  if(ev.includes("chat")||d.comment){ const txt=String(d.comment||"").trim().toUpperCase();
-    const cmd=["FIRE","ICE","HEAL","SHIELD","ULTIMATE"].find(c=>txt===c||txt.startsWith(c+" "));
-    return cmd?{type:"COMMAND",user,cmd}:null; }
-  if(ev.includes("gift")){ if(d.repeatEnd===false)return null; // tunggu streak selesai (dugaan, UNVERIFIED)
-    const value=Number(d.diamondCount||d.coins||d.value||1);
-    const t1=Number($("mapT1").value||9),t2=Number($("mapT2").value||99);
-    return {type:"GIFT",user,tier:value<=t1?1:value<=t2?2:3,repeat:Number(d.repeatCount||1)}; }
-  if(ev.includes("like")){ const total=Number(d.totalLikeCount||d.likeCount||0);
-    if(total>0&&lastTotalLikes!==null){ const delta=total-lastTotalLikes; lastTotalLikes=total;
-      return delta>0?{type:"LIKE",user,count:delta}:null; } // anti hitung ganda kumulatif
-    if(total>0)lastTotalLikes=total;
-    return {type:"LIKE",user,count:Number(d.count||1)}; }
-  if(ev.includes("follow"))return{type:"FOLLOW",user};
-  if(ev.includes("share"))return{type:"SHARE",user};
-  return null;
-}
-$("btnTik").onclick=()=>{
-  if(tikWs){tikWs.close();tikWs=null;$("tikStatus").textContent="terputus";return;}
-  $("tikStatus").textContent="menghubungkan…";
-  try{ tikWs=new WebSocket("ws://127.0.0.1:21213/");
-    tikWs.onopen=()=>$("tikStatus").textContent="terhubung (payload UNVERIFIED)";
-    tikWs.onmessage=e=>{const ev=normalizeTikFinity(e.data); if(ev)enqueueEvent(ev);};
-    tikWs.onerror=()=>$("tikStatus").textContent="gagal — TikFinity Desktop jalan di PC ini?";
-    tikWs.onclose=()=>{$("tikStatus").textContent="terputus";tikWs=null;};
-  }catch(e){ $("tikStatus").textContent="gagal membuka WebSocket"; }
-};
-
-/* ================= RENDER ================= */
-const cv=$("game"),ctx=cv.getContext("2d");
-function burst(x,y,color,n){n=Math.min(n,Math.max(0,500-particles.length));for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-160,160),vy:rand(-220,40),t:0,life:rand(.5,1.2),color,r:rand(2,5)});}
-function drawDragonFallback(t){
-  const summon=S.phaseIdx===0?1-(S.phaseTime/CFG.phases[0][1]):1;
-  const rage=S.phaseIdx>=2||S.thresholds.w20;
-  const cx=270, cy=388+Math.sin(t*1.6)*10+(S.bossLunge>0?46:0);
-  const sc=(0.55+0.45*summon)*(rage?1.07:1);
-  ctx.save();ctx.translate(cx,cy);ctx.scale(sc,sc);ctx.globalAlpha=0.25+0.75*summon;
-  if(rage){const g=ctx.createRadialGradient(0,0,40,0,0,230);g.addColorStop(0,"rgba(230,57,70,.5)");g.addColorStop(1,"rgba(230,57,70,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,230,0,7);ctx.fill();}
-  const body=S.hitFlash>0?"#e8e8ff":(S.time<S.slowUntil?"#3a4a7a":"#2b2140"), wing="#1c1430", belly="#5a4a7a";
-  // ekor
-  ctx.strokeStyle=body;ctx.lineWidth=26;ctx.lineCap="round";ctx.beginPath();
-  ctx.moveTo(60,110);ctx.quadraticCurveTo(190,150+Math.sin(t*2.2)*18,215,60);ctx.stroke();
-  ctx.fillStyle=wing;ctx.beginPath();ctx.moveTo(215,60);ctx.lineTo(185,18);ctx.lineTo(248,30);ctx.closePath();ctx.fill();
-  // sayap
-  const flap=Math.sin(t*3.2)*0.22;
-  for(const s of[-1,1]){ctx.save();ctx.scale(s,1);ctx.rotate(-0.25-flap);ctx.fillStyle=wing;
-    ctx.beginPath();ctx.moveTo(30,-30);ctx.quadraticCurveTo(190,-150,235,-60);
-    ctx.quadraticCurveTo(170,-70,165,-10);ctx.quadraticCurveTo(110,-35,95,25);ctx.quadraticCurveTo(55,0,30,30);ctx.closePath();ctx.fill();ctx.restore();}
-  // badan + perut
-  ctx.fillStyle=body;ctx.beginPath();ctx.ellipse(0,45,92,118,0,0,7);ctx.fill();
-  ctx.fillStyle=belly;ctx.beginPath();ctx.ellipse(0,72,52,82,0,0,7);ctx.fill();
-  ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=3;
-  for(let i=0;i<4;i++){ctx.beginPath();ctx.arc(0,38+i*30,40-i*3,0.25,Math.PI-0.25);ctx.stroke();}
-  // kaki + cakar
-  for(const s of[-1,1]){ctx.fillStyle=body;ctx.beginPath();ctx.ellipse(s*72,148,34,24,0,0,7);ctx.fill();
-    ctx.fillStyle="#e8e0ff";for(let i=-1;i<2;i++){ctx.beginPath();ctx.moveTo(s*72+i*18,166);ctx.lineTo(s*72+i*18+6,186);ctx.lineTo(s*72+i*18+13,164);ctx.closePath();ctx.fill();}}
-  // lengan
-  for(const s of[-1,1]){ctx.strokeStyle=body;ctx.lineWidth=24;ctx.beginPath();ctx.moveTo(s*78,10);
-    ctx.quadraticCurveTo(s*128,55,s*112,105+Math.sin(t*2+s)*8);ctx.stroke();}
-  // kepala
-  ctx.fillStyle=body;ctx.beginPath();ctx.ellipse(0,-92,74,62,0,0,7);ctx.fill();
-  ctx.beginPath();ctx.ellipse(0,-58,50,34,0,0,7);ctx.fill(); // moncong
-  for(const s of[-1,1]){ctx.fillStyle="#cfc4ee";ctx.beginPath(); // tanduk
-    ctx.moveTo(s*44,-138);ctx.quadraticCurveTo(s*86,-196,s*58,-208);ctx.quadraticCurveTo(s*66,-160,s*70,-132);ctx.closePath();ctx.fill();
-    ctx.fillStyle=wing;ctx.beginPath();ctx.moveTo(s*68,-108);ctx.lineTo(s*112,-86);ctx.lineTo(s*70,-66);ctx.closePath();ctx.fill();} // telinga
-  // mata menyala
-  const eye=rage?"#ff2e2e":"#ffd60a";
-  ctx.shadowColor=eye;ctx.shadowBlur=18;ctx.fillStyle=eye;
-  for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(s*30,-102,11,15,0,0,7);ctx.fill();}
-  ctx.shadowBlur=0;ctx.fillStyle="#120a20";
-  for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(s*30,-102,4,11,0,0,7);ctx.fill();}
-  // gigi + napas bayangan
-  ctx.fillStyle="#fff";
-  for(let i=-2;i<3;i++){ctx.beginPath();ctx.moveTo(i*17-6,-42);ctx.lineTo(i*17,-24);ctx.lineTo(i*17+6,-42);ctx.closePath();ctx.fill();}
-  if(S.bossLunge>0){ctx.fillStyle="rgba(157,78,221,.75)";ctx.beginPath();ctx.ellipse(0,-28,34,20,0,0,7);ctx.fill();}
-  ctx.restore();
-}
-/* Aset art v0.2: arena Astralia + sprite Shadow Dragon (original, dibuat
-   untuk game ini). Bila aset gagal dimuat, fallback prosedural dipakai. */
-const ART={bg:null,dragon:null,bgReady:false,dragonReady:false,white:null,cyan:null};
-function makeSilhouette(img,color){
-  try{ const c=document.createElement("canvas"); c.width=img.naturalWidth; c.height=img.naturalHeight;
-    const x=c.getContext("2d"); x.drawImage(img,0,0);
-    x.globalCompositeOperation="source-in"; x.fillStyle=color; x.fillRect(0,0,c.width,c.height);
-    return c; }catch(e){ return null; }
-}
-if(typeof Image!=="undefined"){
-  ART.bg=new Image(); ART.bg.onload=()=>ART.bgReady=true; ART.bg.src=(window.MRL_ART&&window.MRL_ART.bg)||"assets/arena-astralia.jpg";
-  ART.dragon=new Image();
-  ART.dragon.onload=()=>{ ART.dragonReady=true;
-    ART.white=makeSilhouette(ART.dragon,"#ffffff");
-    ART.cyan=makeSilhouette(ART.dragon,"#7ce7ff"); };
-  ART.dragon.src=(window.MRL_ART&&window.MRL_ART.dragon)||"assets/shadow-dragon.webp";
-}
-function drawDragonSprite(t){
-  // Aset 2D pose berdiri sudut 3/4: pivot di kaki, berpijak di plaza
-  // di belakang Ancient Crystal. Napas = skala dari kaki, bukan melayang.
-  const summon=S.phaseIdx===0?1-(S.phaseTime/CFG.phases[0][1]):1;
-  const rage=S.phaseIdx>=2||S.thresholds.w20;
-  const img=ART.dragon;
-  const lunge=S.bossLunge>0?S.bossLunge/0.45:0;
-  const baseW=440*(0.72+0.28*summon)*(rage?1.04:1)*(1+lunge*0.05);
-  const w=baseW, h=w*img.naturalHeight/img.naturalWidth;
-  const feetX=262-lunge*16, feetY=782+lunge*10;
-  const breathe=1+Math.sin(t*2.4)*0.012;
-  // bayangan kontak di tanah plaza (mengikat kaki ke arena)
-  ctx.save(); ctx.globalAlpha=0.42*summon; ctx.fillStyle="#07021a";
-  ctx.beginPath(); ctx.ellipse(feetX+8,feetY+6,w*0.40,20,0,0,7); ctx.fill();
-  ctx.globalAlpha=0.30*summon;
-  ctx.beginPath(); ctx.ellipse(feetX-w*0.16,feetY+2,w*0.16,11,0,0,7); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(feetX+w*0.13,feetY+3,w*0.17,12,0,0,7); ctx.fill();
-  ctx.restore();
-  if(rage){ const cy=feetY-h*0.52;
-    const g=ctx.createRadialGradient(feetX,cy,50,feetX,cy,265);
-    g.addColorStop(0,"rgba(230,57,70,.40)"); g.addColorStop(1,"rgba(230,57,70,0)");
-    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(feetX,cy,265,0,7); ctx.fill();
-    for(let i=0;i<26;i++){ const px=feetX+Math.sin(i*12.9898)*225;
-      const py=feetY-((t*46+i*53)%430);
-      ctx.globalAlpha=0.35+0.6*Math.abs(Math.sin(t*3+i));
-      ctx.fillStyle=i%3?"#ff8500":"#ffd60a";
-      ctx.beginPath(); ctx.arc(px,py,2.4,0,7); ctx.fill(); }
-    ctx.globalAlpha=1; }
-  ctx.save(); ctx.translate(feetX,feetY);
-  ctx.rotate(Math.sin(t*1.2)*0.006-lunge*0.02);
-  ctx.scale(1,breathe);
-  ctx.globalAlpha=0.15+0.85*summon;
-  if(rage){ ctx.shadowColor="rgba(255,46,46,.85)"; ctx.shadowBlur=30; }
-  ctx.drawImage(img,-w/2,-h,w,h); ctx.shadowBlur=0;
-  if(S.time<S.slowUntil&&ART.cyan){ ctx.globalAlpha=0.42*summon;
-    ctx.drawImage(ART.cyan,-w/2,-h,w,h); ctx.globalAlpha=0.15+0.85*summon; }
-  if(S.hitFlash>0&&ART.white){ ctx.globalAlpha=Math.min(0.88,S.hitFlash/0.15*0.88)*summon;
-    ctx.drawImage(ART.white,-w/2,-h,w,h); ctx.globalAlpha=0.15+0.85*summon; }
-  // core crystal di dada berdenyut (posisi di sprite pose berdiri)
-  const coreX=-w*0.165, coreY=-h*0.455, pulse=0.75+0.25*Math.sin(t*(rage?7:3.4));
-  const cg=ctx.createRadialGradient(coreX,coreY,2,coreX,coreY,42*pulse);
-  cg.addColorStop(0,"rgba(202,240,248,.95)"); cg.addColorStop(0.35,"rgba(72,202,228,.5)");
-  cg.addColorStop(1,"rgba(72,202,228,0)");
-  ctx.fillStyle=cg; ctx.beginPath(); ctx.arc(coreX,coreY,42*pulse,0,7); ctx.fill();
-  // napas bayangan dari mulut saat menyerang desa
-  if(S.bossLunge>0){ const mouthX=-w*0.30, mouthY=-h*0.60;
-    const bg2=ctx.createRadialGradient(mouthX-16,mouthY+26,4,mouthX-16,mouthY+26,72);
-    bg2.addColorStop(0,"rgba(199,125,255,.9)"); bg2.addColorStop(1,"rgba(90,24,154,0)");
-    ctx.fillStyle=bg2; ctx.beginPath();
-    ctx.ellipse(mouthX-16,mouthY+32,38,58,0.35,0,7); ctx.fill(); }
-  ctx.restore();
-}
-function drawGuardian(x,y,i,t){
-  const bob=Math.sin(t*4+i*1.7)*0.8, col=pick2(i);
-  ctx.save(); ctx.translate(x,y+bob);
-  ctx.globalAlpha=0.3; ctx.fillStyle="#0a0618";
-  ctx.beginPath(); ctx.ellipse(0,17-bob,12,4,0,0,7); ctx.fill(); ctx.globalAlpha=1;
-  ctx.fillStyle=col; // jubah
-  ctx.beginPath(); ctx.moveTo(0,-13); ctx.quadraticCurveTo(12,-4,10,16);
-  ctx.lineTo(-10,16); ctx.quadraticCurveTo(-12,-4,0,-13); ctx.fill();
-  ctx.fillStyle="#f2c49b"; ctx.beginPath(); ctx.arc(0,-12,7.5,0,7); ctx.fill(); // wajah
-  ctx.fillStyle=col; ctx.beginPath(); ctx.arc(0,-14,8.6,Math.PI*0.95,Math.PI*2.05); ctx.fill(); // tudung
-  ctx.fillStyle="#241b45"; ctx.beginPath(); ctx.arc(-2.6,-11.5,1.15,0,7); ctx.arc(2.6,-11.5,1.15,0,7); ctx.fill();
-  if(i%3===0){ ctx.strokeStyle="#e8e0ff"; ctx.lineWidth=2.6; ctx.lineCap="round"; // pedang
-    ctx.beginPath(); ctx.moveTo(10,6); ctx.lineTo(17,-9); ctx.stroke();
-    ctx.strokeStyle="#ffc107"; ctx.beginPath(); ctx.moveTo(7,3); ctx.lineTo(13,8); ctx.stroke(); }
-  else if(i%3===1){ ctx.fillStyle="#cfd8ff"; // perisai
-    ctx.beginPath(); ctx.moveTo(-16,-4); ctx.lineTo(-7,-7); ctx.lineTo(-7,6);
-    ctx.quadraticCurveTo(-11,12,-16,6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle="#4361ee"; ctx.beginPath(); ctx.arc(-11.5,0,2.6,0,7); ctx.fill(); }
-  else { ctx.strokeStyle="#8a5a33"; ctx.lineWidth=2.6; ctx.lineCap="round"; // tongkat sihir
-    ctx.beginPath(); ctx.moveTo(11,14); ctx.lineTo(14,-12); ctx.stroke();
-    ctx.shadowColor="#48cae4"; ctx.shadowBlur=9; ctx.fillStyle="#caf0f8";
-    ctx.beginPath(); ctx.arc(14,-14,3.6,0,7); ctx.fill(); ctx.shadowBlur=0; }
-  ctx.restore();
-}
-function drawWorld(t){
-  if(ART.bgReady){ ctx.drawImage(ART.bg,0,0,540,960);
-    if(S.phaseIdx>=2){ ctx.fillStyle="rgba(120,10,30,.16)"; ctx.fillRect(0,0,540,960); } // grade rage
-  } else {
-    const g=ctx.createLinearGradient(0,0,0,960);
-    g.addColorStop(0,S.phaseIdx>=2?"#2a1030":"#191946");g.addColorStop(.55,"#3b2a6b");g.addColorStop(1,"#1d3a2a");
-    ctx.fillStyle=g;ctx.fillRect(0,0,540,960);
-    ctx.fillStyle="rgba(255,255,255,.8)";
-    for(let i=0;i<70;i++){const x=(i*97)%540,y=(i*57)%430;ctx.globalAlpha=.35+.65*Math.abs(Math.sin(t+i));ctx.fillRect(x,y,2,2);}
-    ctx.globalAlpha=1;
-    ctx.fillStyle="#f4f1de";ctx.beginPath();ctx.arc(452,120,34,0,7);ctx.fill();
-    ctx.fillStyle=S.phaseIdx>=2?"#2a1030":"#191946";ctx.beginPath();ctx.arc(466,108,30,0,7);ctx.fill();
-    ctx.fillStyle="#241b45";ctx.beginPath();ctx.moveTo(0,700);ctx.lineTo(110,540);ctx.lineTo(210,700);ctx.lineTo(330,520);ctx.lineTo(450,700);ctx.lineTo(540,580);ctx.lineTo(540,960);ctx.lineTo(0,960);ctx.closePath();ctx.fill();
-    ctx.fillStyle="#26532f";ctx.fillRect(0,760,540,200);
-  }
-  // portal summoning
-  if(S.phaseIdx===0){ ctx.save(); ctx.translate(262,784); ctx.scale(1,0.30);
-    for(let k=0;k<3;k++){ ctx.strokeStyle=k%2?"rgba(72,202,228,.8)":"rgba(199,125,255,.95)";
-      ctx.lineWidth=9-k*2; ctx.setLineDash([30,20]); ctx.lineDashOffset=t*(k%2?-52:52);
-      ctx.beginPath(); ctx.arc(0,0,212-k*30,0,7); ctx.stroke(); }
-    ctx.setLineDash([]); ctx.restore(); }
-  if(ART.dragonReady) drawDragonSprite(t); else drawDragonFallback(t);
-  // minion bayangan
-  for(let i=0;i<S.minions;i++){ const x=[58,132,408,482][i],y=766+(i%2)*18+Math.sin(t*3+i*2)*2;
-    ctx.save(); ctx.translate(x,y);
-    ctx.globalAlpha=0.3; ctx.fillStyle="#0a0618";
-    ctx.beginPath(); ctx.ellipse(0,34,24,6,0,0,7); ctx.fill(); ctx.globalAlpha=1;
-    const mg=ctx.createRadialGradient(-8,-14,4,0,0,42);
-    mg.addColorStop(0,"#4a3577"); mg.addColorStop(1,"#150e28"); ctx.fillStyle=mg;
-    ctx.beginPath(); ctx.ellipse(0,0,27,33,0,0,7); ctx.fill();
-    ctx.fillStyle="#2b2140";
-    for(const s of[-1,1]){ ctx.beginPath(); ctx.moveTo(s*16,-26);
-      ctx.quadraticCurveTo(s*30,-44,s*24,-20); ctx.closePath(); ctx.fill(); }
-    ctx.shadowColor="#ff2e2e"; ctx.shadowBlur=10; ctx.fillStyle="#ff5252";
-    ctx.beginPath(); ctx.arc(-9,-8,4.4,0,7); ctx.arc(9,-8,4.4,0,7); ctx.fill(); ctx.shadowBlur=0;
-    ctx.strokeStyle="#e8e0ff"; ctx.lineWidth=2.4; ctx.lineCap="round";
-    ctx.beginPath(); ctx.arc(0,7,9,0.15*Math.PI,0.85*Math.PI); ctx.stroke();
-    ctx.fillStyle="#fff";
-    for(const s of[-1,1]){ ctx.beginPath(); ctx.moveTo(s*7-3,13); ctx.lineTo(s*7,20); ctx.lineTo(s*7+3,13); ctx.closePath(); ctx.fill(); }
-    ctx.restore(); }
-  // desa rusak: asap + api kecil saat Village HP rendah
-  if(ART.bgReady&&S.villageHp<45){
-    const spots=[[66,742],[452,736],[120,776],[408,780]];
-    const n=S.villageHp<22?4:2;
-    for(let i=0;i<n;i++){ const[sx,sy]=spots[i];
-      for(let k=0;k<4;k++){ const yy=sy-((t*26+k*17+i*9)%64);
-        ctx.globalAlpha=0.34*(1-((t*26+k*17+i*9)%64)/64);
-        ctx.fillStyle="#2b2b3a"; ctx.beginPath();
-        ctx.arc(sx+Math.sin(t*2+k)*5,yy,8+k*3.4,0,7); ctx.fill(); }
-      ctx.globalAlpha=0.85; ctx.fillStyle="#ff8500";
-      ctx.beginPath(); ctx.ellipse(sx,sy+4,7,11+Math.sin(t*11+i)*3,0,0,7); ctx.fill();
-      ctx.fillStyle="#ffd60a";
-      ctx.beginPath(); ctx.ellipse(sx,sy+7,3.6,6.5,0,0,7); ctx.fill(); ctx.globalAlpha=1; } }
-  // Ancient Crystal: glow + cincin rune (posisi crystal di art arena)
-  const ready=S.crystal>=S.crystalMax;
-  const cxx=270, cyy=ART.bgReady?762:812;
-  const cpulse=0.8+0.2*Math.sin(t*(ready?7:3));
-  const cglow=ctx.createRadialGradient(cxx,cyy,4,cxx,cyy,(ready?118:74)*cpulse);
-  cglow.addColorStop(0,ready?"rgba(202,240,248,.75)":"rgba(72,202,228,.4)");
-  cglow.addColorStop(1,"rgba(72,202,228,0)");
-  ctx.fillStyle=cglow; ctx.beginPath(); ctx.arc(cxx,cyy,(ready?118:74)*cpulse,0,7); ctx.fill();
-  ctx.save(); ctx.translate(cxx,cyy+52); ctx.scale(1,0.32);
-  ctx.strokeStyle=ready?"rgba(255,193,7,.95)":"rgba(72,202,228,.75)"; ctx.lineWidth=4;
-  ctx.setLineDash([16,12]); ctx.lineDashOffset=-t*36;
-  ctx.beginPath(); ctx.arc(0,0,58,0,7); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
-  if(!ART.bgReady){ ctx.save(); ctx.translate(270,812); ctx.scale(cpulse,cpulse);
-    ctx.shadowColor="#48cae4"; ctx.shadowBlur=ready?42:20; ctx.fillStyle=ready?"#caf0f8":"#48cae4";
-    ctx.beginPath(); ctx.moveTo(0,-52); ctx.lineTo(26,-8); ctx.lineTo(14,38);
-    ctx.lineTo(-14,38); ctx.lineTo(-26,-8); ctx.closePath(); ctx.fill(); ctx.restore(); }
-  // Guardian chibi: dua klaster kiri-kanan crystal
-  const n=Math.min(24,8+S.guardians);
-  for(let i=0;i<n;i++){ const side=i%2?1:-1, idx=Math.floor(i/2);
-    const gx=270+side*(92+(idx%4)*40), gy=838+Math.floor(idx/4)*34;
-    drawGuardian(gx,gy,i,t); }
-  // kunang-kunang ambient
-  for(let i=0;i<22;i++){ const fx=(i*83+Math.sin(t*0.7+i*2.1)*26+540)%540;
-    const fy=560+((i*47)%330)+Math.cos(t*0.9+i)*12;
-    ctx.globalAlpha=0.25+0.55*Math.abs(Math.sin(t*1.8+i*1.3));
-    ctx.fillStyle="#ffe9a3"; ctx.beginPath(); ctx.arc(fx,fy,2,0,7); ctx.fill(); }
-  ctx.globalAlpha=1;
-  if(S.time<S.shieldUntil){ ctx.save();
-    const sg=ctx.createRadialGradient(270,835,120,270,835,230);
-    sg.addColorStop(0,"rgba(123,241,168,0)"); sg.addColorStop(0.85,"rgba(123,241,168,.14)");
-    sg.addColorStop(1,"rgba(123,241,168,.4)");
-    ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(270,835,230,Math.PI,0); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle="rgba(123,241,168,.9)"; ctx.lineWidth=5;
-    ctx.shadowColor="#7bf1a8"; ctx.shadowBlur=14;
-    ctx.beginPath(); ctx.arc(270,835,228,Math.PI,0); ctx.stroke(); ctx.restore(); }
-  // vignette sinematik
-  const vg=ctx.createRadialGradient(270,480,330,270,480,640);
-  vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(4,2,14,.42)");
-  ctx.fillStyle=vg; ctx.fillRect(0,0,540,960);
-}
-const _cols=["#4361ee","#e63946","#ffc107","#7bf1a8","#9d4edd"];
-function pick2(i){return _cols[i%_cols.length];}
-function drawFx(dt){
-  for(const p of projectiles){p.t+=dt*2.4;const x=p.x+(p.tx-p.x)*p.t,y=p.y+(p.ty-p.y)*p.t-Math.sin(p.t*Math.PI)*90;
-    ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=p.big?26:12;
-    ctx.beginPath();ctx.arc(x,y,p.big?13:8,0,7);ctx.fill();ctx.shadowBlur=0;
-    if(p.t>=1)burst(p.tx,p.ty,p.color,p.big?26:10);}
-  projectiles=projectiles.filter(p=>p.t<1);
-  for(const p of particles){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=340*dt;
-    ctx.globalAlpha=1-p.t/p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();}
-  ctx.globalAlpha=1;particles=particles.filter(p=>p.t<p.life);
-  ctx.textAlign="center";
-  for(const f of floats){f.t+=dt;f.y-=46*dt;ctx.globalAlpha=1-f.t/1.4;
-    ctx.font="900 "+(f.big?30:21)+"px system-ui";ctx.lineWidth=5;ctx.strokeStyle="rgba(0,0,0,.8)";
-    ctx.strokeText(f.text,f.x,f.y);ctx.fillStyle=f.color;ctx.fillText(f.text,f.x,f.y);}
-  ctx.globalAlpha=1;floats=floats.filter(f=>f.t<1.4);
-}
-
-/* ================= HUD + LOOP ================= */
-let hudTimer=0;
-function updateHud(){
-  flushLog();
-  $("raidLabel").textContent="ASTRALIA RAID #"+String(raidNo).padStart(3,"0")+" · BOSS LV"+S.level;
-  $("bossHpFill").style.width=(S.bossHp/S.bossMaxHp*100)+"%";
-  $("bossHpText").textContent=fmt(S.bossHp)+" / "+fmt(S.bossMaxHp);
-  $("villageHp").textContent=Math.ceil(S.villageHp)+"%";
-  $("guardians").textContent=fmt(S.guardians);
-  $("phaseLabel").textContent=CFG.phases[S.phaseIdx][0];
-  const s=Math.max(0,Math.ceil(S.phaseTime));
-  $("timer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
-  $("crystalText").textContent=fmt(S.crystal)+" / "+fmt(S.crystalMax)+(S.crystal>=S.crystalMax?" — ULTIMATE READY!":"");
-  $("crystalFill").style.width=(S.crystal/S.crystalMax*100)+"%";
-  $("crystalWrap").classList.toggle("ready",S.crystal>=S.crystalMax);
-  const top=[]; // top-5 linear, tanpa sort semua user tiap 0,12 dtk
-  for(const e of S.users.entries()){ if(top.length<5||e[1].total>top[top.length-1][1].total){
-    let i=top.length; while(i>0&&top[i-1][1].total<e[1].total)i--;
-    top.splice(i,0,e); if(top.length>5)top.pop(); } }
-  $("lbList").innerHTML=top.length?top.map(([n,u])=>"<li>@"+n+" · "+fmt(u.total)+"</li>").join(""):"<li>—</li>";
-  const vc=Object.entries(S.votes).map(([k,v])=>k+" "+v.size).join(" · ");
-  $("voteInfo").textContent="🗳️ "+vc+" ("+Math.ceil(S.voteTimer)+"d)";
-  $("adminStats").textContent=
-    "Raid sesi: "+sessionRaids+" (menang "+sessionWins+") · Fase: "+CFG.phases[S.phaseIdx][0]+"\n"+
-    "Like "+fmt(S.stats.likes)+" · Comment "+fmt(S.stats.comments)+" · Gift "+fmt(S.stats.gifts)+
-    " · Follow "+fmt(S.stats.follows)+" · Share "+fmt(S.stats.shares)+"\n"+
-    "Event diproses "+fmt(S.stats.processed)+" · ditolak/dropped "+fmt(S.stats.dropped)+
-    " · antrean "+queueLen()+"\n"+
-    "Total damage komunitas "+fmt(S.stats.damage)+(emergency?"\n🛑 EMERGENCY STOP AKTIF":"");
-}
-let lastTs=performance.now();
-function frame(ts){
-  const rawDt=Math.min(0.05,(ts-lastTs)/1000); lastTs=ts;
-  const dt=paused?0:rawDt*speed;
-  if(dt>0){
-    S.time+=dt; S.phaseTime-=dt;
-    S.hitFlash=Math.max(0,S.hitFlash-rawDt); S.bossLunge=Math.max(0,S.bossLunge-rawDt);
-    S.shake=Math.max(0,S.shake-rawDt*22);
-    simulate(dt); processQueues();
-    if(S.phaseIdx>=1&&S.phaseIdx<=3){
-      S.voteTimer-=dt; if(S.voteTimer<=0)resolveVote();
-      S.bossAtkTimer-=dt;
-      if(S.bossAtkTimer<=0){bossAttack(false);
-        S.bossAtkTimer=(S.phaseIdx>=2?CFG.bossAtkEveryRage:CFG.bossAtkEvery)*(S.time<S.slowUntil?1.7:1);}
-    }
-    if(S.phaseTime<=0){
-      if(S.phaseIdx<3){ if(S.phaseIdx===0)adaptBossHp();
-        S.phaseIdx++;S.phaseTime=CFG.phases[S.phaseIdx][1];
-        banner(CFG.phases[S.phaseIdx][0],S.phaseIdx===2?"Boss berubah — serangan lebih intens!":S.phaseIdx===3?"Serangan terakhir, Guardians!":"");
-        log("⚔️ Fase "+CFG.phases[S.phaseIdx][0]+" dimulai!"); beep(587,.25,"triangle",.07);}
-      else if(S.phaseIdx===3) endRaid(false);       // waktu habis, boss masih hidup
-      else if(S.phaseIdx===4) nextRaid();
-    }
-  }
-  ctx.save();
-  if(S.shake>0)ctx.translate(rand(-S.shake,S.shake),rand(-S.shake,S.shake));
-  drawWorld(S.time); drawFx(rawDt); ctx.restore();
-  hudTimer-=rawDt; if(hudTimer<=0){hudTimer=0.12;updateHud();}
-  requestAnimationFrame(frame);
-}
-banner("SUMMONING","Ketik FIRE / ICE / HEAL / SHIELD · Follow = jadi Guardian");
-log("🌀 Portal terbuka… Shadow Dragon datang ke Astralia!");
-requestAnimationFrame(frame);
-
-/* ================= KONTROL ADMIN ================= */
-$("btnPause").onclick=e=>{paused=!paused;e.target.textContent=paused?"▶ Lanjut":"⏸ Pause";};
-$("btnReset").onclick=()=>{S=newRaid(S.level);$("resultOverlay").style.display="none";log("↺ Raid di-reset admin.");};
-$("btnNext").onclick=()=>nextRaid();
-$("btnEmergency").onclick=e=>{emergency=!emergency;e.target.classList.toggle("on",emergency);
-  log(emergency?"🛑 Emergency stop — semua event dihentikan.":"✅ Event diaktifkan lagi.");};
-$("selSpeed").onchange=e=>speed=Number(e.target.value);
-$("selDmg").onchange=e=>dmgScale=Number(e.target.value);
-$("btnSim").onclick=e=>{simOn=!simOn;e.target.textContent="Simulator penonton: "+(simOn?"ON":"OFF");e.target.classList.toggle("on",simOn);};
-$("btnSound").onclick=e=>{soundOn=!soundOn;e.target.textContent=soundOn?"🔊 Suara: ON":"🔊 Suara: OFF";if(soundOn)beep(660,.15);};
-document.querySelectorAll("[data-ev]").forEach(b=>b.onclick=()=>{
-  const user=pick(NAMES);
-  if(b.dataset.ev==="like")enqueueEvent({type:"LIKE",user,count:100});
-  if(b.dataset.ev==="follow")enqueueEvent({type:"FOLLOW",user:user+Math.floor(rand(10,99))});
-  if(b.dataset.ev==="share")enqueueEvent({type:"SHARE",user});
-});
-document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>
-  enqueueEvent({type:"COMMAND",user:pick(NAMES)+Math.floor(rand(1,999)),cmd:b.dataset.cmd}));
-document.querySelectorAll("[data-gift]").forEach(b=>b.onclick=()=>{
-  if(b.dataset.gift==="combo")enqueueEvent({type:"GIFT",user:"sultan_astralia",tier:2,repeat:10});
-  else enqueueEvent({type:"GIFT",user:pick(NAMES),tier:Number(b.dataset.gift),repeat:1});
-});
-addEventListener("keydown",e=>{
-  const k=e.key.toUpperCase(),user="host_test"+Math.floor(rand(1,999));
-  const map={F:"FIRE",I:"ICE",H:"HEAL",S:"SHIELD",U:"ULTIMATE"};
-  if(map[k])enqueueEvent({type:"COMMAND",user,cmd:map[k]});
-  else if(k==="L")enqueueEvent({type:"LIKE",user,count:100});
-  else if(k==="G")enqueueEvent({type:"GIFT",user,tier:1,repeat:1});
-});
-window.MRL={get state(){return S;},enqueueEvent,nextRaid,normalizeTikFinity,CFG,
-  debug:()=>({queue:queueLen(),giftQueue:giftQueue.length-giftHead,
-    normalQueue:normalQueue.length-normalHead,projectiles:projectiles.length,
-    particles:particles.length,floats:floats.length,users:S.users.size})};
-</script>
+<button id="soundBtn" title="Suara (M)">🔇 suara</button>
+<div id="admin">
+  <h2>MONSTER RAID LIVE — Admin</h2>
+  <div id="adminStats"></div>
+  <button id="btnPause">⏸ Pause</button><button id="btnReset">↺ Reset raid</button>
+  <button id="btnNext">⏭ Raid berikut</button><button id="btnEmergency">🛑 Emergency</button><br>
+  <button id="btnSim">Simulator: ON</button><button id="btnSound">🔊 Suara: OFF</button><br>
+  <label>Kecepatan <select id="selSpeed"><option value="1">1× asli</option>
+    <option value="4" selected>4× demo</option><option value="10">10×</option></select></label>
+  <label>Damage <select id="selDmg"><option value="1">1× balance GDD</option>
+    <option value="10" selected>10× demo</option><option value="40">40×</option></select></label>
+  <h2>Test event</h2>
+  <button data-ev="like">❤️ Like ×100</button><button data-ev="follow">🛡️ Follow</button>
+  <button data-ev="share">↗ Share</button><br>
+  <button data-cmd="FIRE">FIRE</button><button data-cmd="ICE">ICE</button>
+  <button data-cmd="HEAL">HEAL</button><button data-cmd="SHIELD">SHIELD</button>
+  <button data-cmd="ULTIMATE">ULTIMATE</button><br>
+  <button data-gift="1">🎁 Tier 1</button><button data-gift="2">⚡ Tier 2</button>
+  <button data-gift="3">☄️ Tier 3</button><button data-gift="combo">Combo ×10</button>
+  <h2>TikFinity (payload UNVERIFIED)</h2>
+  <button id="btnTik">Sambungkan ws://127.0.0.1:21213/</button>
+  <span id="tikStatus">terputus</span><br>
+  <label>Tier1 ≤ <input id="mapT1" type="number" value="9" size="4"> koin</label>
+  <label>Tier2 ≤ <input id="mapT2" type="number" value="99" size="4"> koin</label>
+  <p style="opacity:.8;margin-top:8px">Mode URL: <b>?live=1</b> asli+TikFinity ·
+  <b>?sim=1</b> demo simulator · <b>?admin=1</b> panel ini · <b>?sound=1</b> coba audio ·
+  <b>?q=low</b> performa ringan. Keyboard F/I/H/S/U/L/G, M mute.</p>
+</div>
+<div id="loading">MONSTER RAID LIVE<small>memuat Astralia (Three.js WebGL)…</small></div>
+<script src="js/model-arena.js"></script>
+<script src="js/model-dragon.js"></script>
+<script src="js/model-guardian.js"></script>
+<script src="js/model-minion.js"></script>
+<script src="js/audio-music-summoning.js"></script>
+<script src="js/audio-music-battle.js"></script>
+<script src="js/audio-music-rage.js"></script>
+<script src="js/audio-sfx.js"></script>
+<script src="js/raid.js"></script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
