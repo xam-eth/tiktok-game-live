@@ -709,6 +709,38 @@ function connectTikFinity() {
 }
 $("btnTik").onclick = connectTikFinity;
 
+/* EulerStream: jalur event TANPA aplikasi desktop. Browser Source connect
+   langsung wss://ws.eulerstream.com dengan uniqueId + API key dari URL
+   (?live=1&src=euler&user=klipcerita_idn&key=...). Key hanya diketik Raka
+   di LIVE Studio, tidak pernah masuk repo. Payload UNVERIFIED sampai LIVE
+   pertama; reconnect otomatis karena sesi LIVE bisa berjam-jam. */
+let eulerWs = null, eulerRetry = 0, eulerTimer = null;
+function connectEuler() {
+  const user = (Q.get("user") || "klipcerita_idn").replace(/^@/, "");
+  const key = Q.get("key") || "";
+  if (!key) { $("tikStatus").textContent = "Euler: API key belum ada di URL (&key=...)"; return; }
+  $("tikStatus").textContent = "Euler: menghubungkan ke @" + user + "\u2026";
+  try {
+    eulerWs = new WebSocket("wss://ws.eulerstream.com?uniqueId=" +
+      encodeURIComponent(user) + "&apiKey=" + encodeURIComponent(key));
+    eulerWs.onopen = () => { eulerRetry = 0;
+      $("tikStatus").textContent = "Euler terhubung ke @" + user + " (payload UNVERIFIED)"; };
+    eulerWs.onmessage = e => {
+      for (const ev of raid.normalizeEuler(e.data,
+        { t1: Number($("mapT1").value || 9), t2: Number($("mapT2").value || 99) }))
+        raid.enqueueEvent(ev);
+    };
+    eulerWs.onerror = () => { try { eulerWs.close(); } catch (_) {} };
+    eulerWs.onclose = () => {
+      eulerWs = null;
+      const wait = Math.min(30000, 2000 * Math.pow(2, eulerRetry++));
+      $("tikStatus").textContent = "Euler terputus \u2014 coba lagi " + Math.round(wait / 1000) + " dtk";
+      clearTimeout(eulerTimer); eulerTimer = setTimeout(connectEuler, wait);
+    };
+  } catch (e) { $("tikStatus").textContent = "Euler: gagal membuka WebSocket"; }
+}
+const USE_EULER = Q.get("src") === "euler" || !!Q.get("key");
+
 /* Keadaan representatif untuk screenshot (?state=battle|rage|summoning). */
 function setupState(name) {
   const s = S();
@@ -796,7 +828,7 @@ buildWorld().then(() => {
   updateHud();
   window.__mrlReady = true;
   $("loading").style.display = "none";
-  if (LIVE) connectTikFinity();
+  if (LIVE) { if (USE_EULER) connectEuler(); else connectTikFinity(); }
   requestAnimationFrame(frame);
   window.MRL = { raid, THREE, scene, camera, renderer,
     debug: () => ({ ...raid.debug(), projectiles: projectiles.length,

@@ -83,6 +83,28 @@ const like = R.normalizeTikFinity({ event: "like", data: { totalLikeCount: 1250 
 ok(like.count === 250, "delta like kumulatif anti hitung ganda");
 ok(R.normalizeTikFinity("bukan json") === null, "payload rusak aman");
 
+// Adapter EulerStream (tanpa Desktop): bundle -> event internal yang sama
+R = createRaid({ simOn: false });
+const bundle = { messages: [
+  { type: "workerInfo", data: {} },
+  { type: "WebcastChatMessage", data: { user: { uniqueId: "a" }, comment: "ICE" } },
+  { type: "WebcastChatMessage", data: { user: { uniqueId: "b" }, comment: "halo kak" } },
+  { type: "WebcastGiftMessage", data: { user: { uniqueId: "s" }, repeatCount: 3, repeatEnd: true, giftDetails: { diamondCount: 500 } } },
+  { type: "WebcastGiftMessage", data: { user: { uniqueId: "s" }, repeatCount: 2, repeatEnd: false, giftDetails: { diamondCount: 500 } } },
+  { type: "WebcastLikeMessage", data: { user: { uniqueId: "c" }, likeCount: 15, totalLikeCount: 1000 } },
+  { type: "WebcastSocialMessage", data: { user: { uniqueId: "d" }, displayType: "follow" } },
+  { type: "WebcastSocialMessage", data: { user: { uniqueId: "e" }, displayType: "share" } },
+  { type: "WebcastMemberMessage", data: { user: { uniqueId: "f" } } },
+]};
+const evs = R.normalizeEuler(JSON.stringify(bundle));
+ok(evs.length === 5, "Euler bundle: 5 event berguna dari 9 (" + evs.length + ")");
+ok(evs[0].type === "COMMAND" && evs[0].cmd === "ICE" && evs[0].user === "a", "Euler chat ICE");
+ok(evs[1].type === "GIFT" && evs[1].tier === 3 && evs[1].repeat === 3, "Euler gift tier dari diamondCount, streak belum selesai dibuang");
+ok(evs[2].type === "LIKE" && evs[2].count === 15, "Euler like pakai likeCount delta");
+ok(evs[3].type === "FOLLOW" && evs[4].type === "SHARE", "Euler social follow/share");
+ok(R.normalizeEuler("bukan json").length === 0, "Euler payload rusak aman");
+ok(R.normalizeEuler({ messages: [] }).length === 0, "Euler bundle kosong aman");
+
 // Siklus penuh simulator demo menang/bergerak tanpa error
 R = createRaid({ simOn: true, speed: 4, dmgScale: 10 });
 run(R, 120);

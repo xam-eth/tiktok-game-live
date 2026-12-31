@@ -254,6 +254,45 @@
       if(ev.includes("share"))return{type:"SHARE",user};
       return null;
     }
+    /* EulerStream (wss://ws.eulerstream.com): jalur event TANPA aplikasi
+       desktop — Browser Source connect langsung ke cloud dengan uniqueId +
+       API key. Frame = bundle {messages:[{type,data}]}; tiap event dipetakan
+       ke bentuk TikFinity lalu lewat normalizer yang sama, jadi aturan game
+       (tier gift, delta like, command) tidak bercabang. Skema field mengikuti
+       dokumentasi EulerStream; payload asli tetap UNVERIFIED sampai LIVE
+       pertama dengan key Raka. */
+    function normalizeEuler(raw, map){
+      let m; try{m=typeof raw==="string"?JSON.parse(raw):raw;}catch(e){return [];}
+      if(!m||typeof m!=="object")return [];
+      const list=Array.isArray(m.messages)?m.messages:[m];
+      const out=[];
+      for(const item of list){
+        if(!item||typeof item!=="object")continue;
+        const type=String(item.type||""), d=item.data||{};
+        const user=String((d.user&&(d.user.uniqueId||d.user.nickname))||d.uniqueId||"penonton");
+        let shaped=null;
+        if(type==="WebcastChatMessage")
+          shaped={event:"chat",data:{uniqueId:user,comment:d.comment||""}};
+        else if(type==="WebcastGiftMessage"){
+          const gd=d.giftDetails||d.gift||{};
+          shaped={event:"gift",data:{uniqueId:user,
+            diamondCount:Number(gd.diamondCount||d.diamondCount||1),
+            repeatCount:Number(d.repeatCount||1),
+            repeatEnd:d.repeatEnd}};
+        }
+        else if(type==="WebcastLikeMessage")
+          shaped={event:"like",data:{uniqueId:user,
+            count:Number(d.likeCount||d.count||1),
+            totalLikeCount:Number(d.totalLikeCount||0)}};
+        else if(type==="WebcastSocialMessage"){
+          const hint=String(d.displayType||d.action||(d.common&&d.common.displayText&&d.common.displayText.key)||"").toLowerCase();
+          if(hint.includes("follow"))shaped={event:"follow",data:{uniqueId:user}};
+          else if(hint.includes("share"))shaped={event:"share",data:{uniqueId:user}};
+        }
+        if(shaped){ const ev=normalizeTikFinity(shaped,map); if(ev)out.push(ev); }
+      }
+      return out;
+    }
     function tick(rawDt){
       const dt=R.paused?0:Math.min(0.05,rawDt)*R.speed;
       if(dt<=0)return;
@@ -278,6 +317,7 @@
     }
     R.enqueueEvent = enqueueEvent;
     R.normalizeTikFinity = normalizeTikFinity;
+    R.normalizeEuler = normalizeEuler;
     R.tick = tick;
     R.nextRaid = nextRaid;
     R.reset = () => { S = newRaid(S.level); R.logLines=[]; log("↺ Raid di-reset admin."); };
